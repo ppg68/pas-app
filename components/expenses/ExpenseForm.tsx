@@ -39,6 +39,8 @@ const row: React.CSSProperties = { display: "flex", gap: 12, flexWrap: "wrap" };
 const col = (flex = 1, min = 160): React.CSSProperties => ({ flex, minWidth: min });
 const cell: React.CSSProperties = { padding: "3px 4px", verticalAlign: "top" };
 const inp: React.CSSProperties = { width: "100%", minWidth: 0 };
+// currency and number fields: less side padding, so that all the characters are visible
+const num: React.CSSProperties = { ...inp, padding: "8px 6px", textAlign: "right" };
 
 /** A row of the form: the typed values plus its receipt (a file chosen now, or the one already saved). */
 type Row = LineInput & {
@@ -535,7 +537,7 @@ export default function ExpenseForm({
             )}
             {idx.length > 0 && (
               <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", minWidth: 1250, borderCollapse: "collapse", fontSize: "0.85rem" }}>
+                <table style={{ width: "100%", minWidth: 1420, borderCollapse: "collapse", fontSize: "0.85rem" }}>
                   <thead>
                     <tr style={{ textAlign: "left" }}>
                       <th style={cell}>Date</th>
@@ -654,9 +656,9 @@ export default function ExpenseForm({
                           </>
                         ) : (
                           <>
-                            <td style={{ ...cell, width: 84 }}>
+                            <td style={{ ...cell, width: 76, minWidth: 76 }}>
                               <input
-                                style={inp}
+                                style={{ ...num, textAlign: "center" }}
                                 value={l.currency}
                                 maxLength={3}
                                 onChange={(e) => {
@@ -667,12 +669,12 @@ export default function ExpenseForm({
                                 onBlur={() => void fillRate(l.key, l.currency, l.line_date)}
                               />
                             </td>
-                            <td style={{ ...cell, width: 90 }}>
-                              <input style={inp} inputMode="decimal" value={l.amount_orig} onChange={(e) => patch(i, amountPatch(l, e.target.value))} />
+                            <td style={{ ...cell, width: 140, minWidth: 140 }}>
+                              <input style={num} inputMode="decimal" value={l.amount_orig} onChange={(e) => patch(i, amountPatch(l, e.target.value))} />
                             </td>
-                            <td style={{ ...cell, width: 110, minWidth: 110 }}>
+                            <td style={{ ...cell, width: 140, minWidth: 140 }}>
                               <input
-                                style={inp}
+                                style={num}
                                 inputMode="decimal"
                                 value={l.exchange_rate}
                                 disabled={(l.currency || "EUR").toUpperCase() === "EUR"}
@@ -695,9 +697,9 @@ export default function ExpenseForm({
                           </>
                         )}
                         {!isKm && (l.currency || "EUR").toUpperCase() !== "EUR" ? (
-                          <td style={{ ...cell, width: 100, minWidth: 100 }}>
+                          <td style={{ ...cell, width: 130, minWidth: 130 }}>
                             <input
-                              style={{ ...inp, textAlign: "right" }}
+                              style={num}
                               inputMode="decimal"
                               aria-label={`Euro amount of row ${i + 1}`}
                               title="You can type the euro amount (e.g. from the bank statement): the rate is calculated"
