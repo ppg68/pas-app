@@ -83,6 +83,12 @@ function parsePlaces(loc: string): { from: string; to: string; ar: boolean } {
 }
 const joinPlaces = (from: string, to: string, ar: boolean) => `${from}${to || ar ? SEP + to : ""}${ar ? " (A/R)" : ""}`;
 
+/** "400" -> "400,00" once the person leaves the field; anything with more than 2 decimals is left as typed. */
+function twoDecimals(v: string) {
+  const t = v.trim().replace(",", ".");
+  return /^\d+(\.\d{0,2})?$/.test(t) ? Number(t).toFixed(2).replace(".", ",") : v;
+}
+
 function fromRow(l: ExpenseLineRow, files: ExpenseFileRow[]): Row {
   const s = (n: number | null) => (n == null ? "" : String(n));
   return {
@@ -100,7 +106,7 @@ function fromRow(l: ExpenseLineRow, files: ExpenseFileRow[]): Row {
     km: s(l.km),
     fuel_price: s(l.fuel_price),
     currency: l.currency || "EUR",
-    amount_orig: s(l.amount_orig),
+    amount_orig: twoDecimals(s(l.amount_orig)),
     exchange_rate: s(l.exchange_rate),
     paid_with_card: l.paid_with_card ?? false,
   };
@@ -283,7 +289,7 @@ export default function ExpenseForm({
     const cur = g.currency ?? ((l.currency || "EUR").toUpperCase());
     const date = g.date ?? l.line_date;
     patch(i, {
-      ...(g.amount != null ? amountPatch(l, String(g.amount)) : {}),
+      ...(g.amount != null ? amountPatch(l, twoDecimals(String(g.amount))) : {}),
       ...(g.currency ? { currency: g.currency } : {}),
       ...(g.date ? { line_date: g.date } : {}),
     });
@@ -537,7 +543,7 @@ export default function ExpenseForm({
             )}
             {idx.length > 0 && (
               <div style={{ overflowX: "auto" }}>
-                <table style={{ width: "100%", minWidth: 1420, borderCollapse: "collapse", fontSize: "0.85rem" }}>
+                <table style={{ width: "100%", minWidth: 1500, borderCollapse: "collapse", fontSize: "0.85rem" }}>
                   <thead>
                     <tr style={{ textAlign: "left" }}>
                       <th style={cell}>Date</th>
@@ -670,7 +676,7 @@ export default function ExpenseForm({
                               />
                             </td>
                             <td style={{ ...cell, width: 140, minWidth: 140 }}>
-                              <input style={num} inputMode="decimal" value={l.amount_orig} onChange={(e) => patch(i, amountPatch(l, e.target.value))} />
+                              <input style={num} inputMode="decimal" value={l.amount_orig} onChange={(e) => patch(i, amountPatch(l, e.target.value))} onBlur={() => patch(i, { amount_orig: twoDecimals(l.amount_orig) })} />
                             </td>
                             <td style={{ ...cell, width: 140, minWidth: 140 }}>
                               <input
@@ -703,14 +709,18 @@ export default function ExpenseForm({
                               inputMode="decimal"
                               aria-label={`Euro amount of row ${i + 1}`}
                               title="You can type the euro amount (e.g. from the bank statement): the rate is calculated"
-                              value={typedEur[l.key] ?? (lineAmountEur(l) ? lineAmountEur(l).toFixed(2) : "")}
+                              value={typedEur[l.key] ?? (lineAmountEur(l) ? twoDecimals(lineAmountEur(l).toFixed(2)) : "")}
                               onChange={(e) => changeEur(i, l, e.target.value)}
+                              onBlur={() => {
+                                const eur = typedEur[l.key];
+                                if (eur !== undefined) setTypedEur((t) => ({ ...t, [l.key]: twoDecimals(eur) }));
+                              }}
                             />
                           </td>
                         ) : (
                           <td style={{ ...cell, textAlign: "right", whiteSpace: "nowrap", paddingTop: 9 }}>{money(lineAmountEur(l))}</td>
                         )}
-                        <td style={{ ...cell, width: 170 }}>
+                        <td style={{ ...cell, width: 170, minWidth: 170 }}>
                           {!isKm && (
                             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                               {l.existing && !l.file && <span style={{ fontSize: "0.78rem", wordBreak: "break-all" }}>{l.existing.file_name}</span>}
@@ -750,7 +760,7 @@ export default function ExpenseForm({
                             </div>
                           )}
                         </td>
-                        <td style={{ ...cell, width: 170 }}>
+                        <td style={{ ...cell, width: 170, minWidth: 170 }}>
                           {!isKm && (
                             <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
                               {l.existingProof && !l.proof && <span style={{ fontSize: "0.78rem", wordBreak: "break-all" }}>{l.existingProof.file_name}</span>}
