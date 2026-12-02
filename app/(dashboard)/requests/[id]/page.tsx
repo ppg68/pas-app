@@ -4,6 +4,7 @@ import { fetchProjectCups, cupForProject } from "@/lib/domain/projectCups";
 import {
   procConfigFor,
   paymentSlots,
+  waitingForPm,
   irSlots,
   slotLabel,
   slotSigned,
@@ -461,8 +462,9 @@ export default async function RequestDetailPage({
         {irSlotList.map((slot) => {
           const signature = irSignatureOf(slot.roles);
           const myRole = slotRoleFor(slot, roles);
+          const afterPm = !signature && waitingForPm(slot, irSlotList, irSignedRoles.keys());
           const canShowButton =
-            request.stage === "ir_auth" && !signature && !!myRole && iCanAct && !iHaveSignedIr;
+            request.stage === "ir_auth" && !signature && !!myRole && iCanAct && !iHaveSignedIr && !afterPm;
           const designated = approverOfSlot(slot.roles);
           return (
             <div
@@ -482,6 +484,8 @@ export default async function RequestDetailPage({
                     approved by <b>{signerName(signature.signed_by)}</b> ({ROLE_LABEL[signature.signer_role as Role]}) on{" "}
                     <b>{fmtWhen(signature.signed_at)}</b>
                   </>
+                ) : afterPm && request.stage === "ir_auth" ? (
+                  "pending (signs after the PM)"
                 ) : (
                   "pending"
                 )}
@@ -631,7 +635,9 @@ export default async function RequestDetailPage({
             const signedRoles = sigs.map((x) => x.signer_role as Role);
             const iSigned = sigs.some((x) => x.signed_by === userId);
             // slots still open that I could sign
-            const mySlot = paySlotList.find((sl) => !slotSigned(sl, signedRoles) && slotRoleFor(sl, roles));
+            const mySlot = paySlotList.find(
+              (sl) => !slotSigned(sl, signedRoles) && slotRoleFor(sl, roles) && !waitingForPm(sl, paySlotList, signedRoles)
+            );
             const myRole = mySlot ? slotRoleFor(mySlot, roles) : undefined;
             const canApprove =
               request.stage === "payment" &&
@@ -727,7 +733,7 @@ export default async function RequestDetailPage({
                         )}
                         {a.status === "recorded" && "Recorded (no approval required)"}
                         {a.status === "pending" &&
-                          `Waiting for: ${paySlotList.filter((sl) => !slotSigned(sl, signedRoles)).map(slotLabel).join(" + ")}`}
+                          `Waiting for: ${paySlotList.filter((sl) => !slotSigned(sl, signedRoles)).map(slotLabel).join(paySlotList.some((sl) => waitingForPm(sl, paySlotList, signedRoles)) ? ", then " : " + ")}`}
                         {sigs.length > 0 ? (
                           sigs.map((x) => (
                             <div key={x.signer_role} style={{ color: "var(--ink-soft)", fontSize: 12 }}>

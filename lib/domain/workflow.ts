@@ -16,6 +16,7 @@ import {
   paymentSlots,
   irSlots,
   pmSigns,
+  waitingForPm,
   slotLabel,
   slotSigned,
   buildRequestCode,
@@ -254,12 +255,14 @@ async function designateAndNotifyApprovers(params: {
     const profile = (profiles ?? []).find((p) => p.id === userId);
     if (!profile?.email) continue;
     const roles = picks.filter((v) => v.userId === userId).map((v) => ROLE_LABEL[v.role]);
+    const afterPm = picks.some((v) => v.role === "PM") && !picks.some((v) => v.userId === userId && v.role === "PM");
     const result = await sendEmail({
       to: profile.email,
       subject: `IR ${params.code}: approval requested by ${params.requester.split(" (")[0]}`,
       html: `<p>Hello ${escapeHtml(profile.full_name)},</p>
 <p><b>${escapeHtml(params.requester)}</b> has created a new internal request that is waiting for your approval as <b>${escapeHtml(roles.join(", "))}</b>:</p>
 <p><b>${escapeHtml(params.code)}</b><br>${escapeHtml(params.description)}<br>${params.estimatedPrice} ${escapeHtml(params.currency)}</p>
+${afterPm ? "<p>The PM signs first: you will receive another email when it is your turn.</p>" : ""}
 ${link ? `<p><a href="${link}">Open the request in PAS</a></p>` : ""}`,
     });
     if (result.ok) {
@@ -272,65 +275,99 @@ ${link ? `<p><a href="${link}">Open the request in PAS</a></p>` : ""}`,
   }
 }
 
+/** Who has to sign each slot: the designated approver, else every holder of the slot's roles. */
+async function slotApprovers(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  requestId: string,
+  slots: SignSlot[]
+): Promise<{ userId: string; slot: SignSlot }[]> {
+  const roles = slots.flatMap((sl) => sl.roles);
+  if (roles.length === 0) return [];
+  const [{ data: designated }, { data: holders }] = await Promise.all([
+    supabase.from("request_approvers").select("user_id, signer_role").eq("request_id", requestId).in("signer_role", roles),
+    supabase.from("user_roles").select("user_id, role").in("role", roles),
+  ]);
+  return slots.flatMap((slot) => {
+    const picked = (designated ?? []).filter((d) => slot.roles.includes(d.signer_role as Role)).map((d) => d.user_id);
+    const ids = picked.length
+      ? picked
+      : (holders ?? []).filter((h) => slot.roles.includes(h.role as Role)).map((h) => h.user_id);
+    return ids.map((userId) => ({ userId: userId as string, slot }));
+  });
+}
+
 /**
- * Tells whoever compiled the request that a signature has been given (IR approval or payment):
- * once all required signatures are in, that they can proceed / that the payment is authorized.
- * Best effort — an email problem never blocks the signature.
+ * A signature has been given (IR approval or payment): everyone involved is told - whoever compiled the request
+ * (or prepared the payment) and the approvers of every slot, except the person who just signed. The approvers whose
+ * turn it now is are told so. Best effort - an email problem never blocks the signature.
  */
-async function notifyInitiatorOfSignature(params: {
+async function notifySignature(params: {
   supabase: Awaited<ReturnType<typeof createClient>>;
   requestId: string;
   signerId: string;
   role: Role;
   phase: "ir_auth" | "payment";
-  authorized: boolean;
-  pending: string[];
-  req: {
-    initiated_by: string | null;
-    code: string;
-    description: string;
-    estimated_price: number;
-    currency: string;
-  };
+  slots: SignSlot[];
+  openSlots: SignSlot[];
+  initiatorId: string | null;
+  req: { code: string; description: string; estimated_price: number; currency: string };
 }) {
-  const { supabase, requestId, signerId, role, phase, authorized, pending, req } = params;
-  if (!req.initiated_by || req.initiated_by === signerId) return;
+  const { supabase, requestId, signerId, role, phase, slots, openSlots, initiatorId, req } = params;
   try {
-    const [{ data: initiator }, { data: signer }] = await Promise.all([
-      supabase.from("profiles").select("full_name, email").eq("id", req.initiated_by).maybeSingle(),
+    const approvers = await slotApprovers(supabase, requestId, slots);
+    const ids = Array.from(new Set([...(initiatorId ? [initiatorId] : []), ...approvers.map((a) => a.userId)])).filter(
+      (id) => id !== signerId
+    );
+    if (ids.length === 0) return;
+    const [{ data: profiles }, { data: signer }] = await Promise.all([
+      supabase.from("profiles").select("id, full_name, email").in("id", ids),
       supabase.from("profiles").select("full_name").eq("id", signerId).maybeSingle(),
     ]);
-    if (!initiator?.email) return;
 
     const h = await headers();
     const host = h.get("x-forwarded-host") ?? h.get("host");
     const proto = h.get("x-forwarded-proto") ?? "https";
     const link = host ? `${proto}://${host}/requests/${requestId}` : "";
 
-    const who = `${escapeHtml(signer?.full_name ?? "An approver")} (${escapeHtml(ROLE_LABEL[role])})`;
+    const authorized = openSlots.length === 0;
     const isPayment = phase === "payment";
-    const outcome = authorized
-      ? isPayment
-        ? "<p>All required signatures are in: the <b>payment is authorized</b> and the request is closed.</p>"
-        : "<p>All required signatures are in: the request is <b>authorized</b> and you can proceed with entering the data.</p>"
-      : `<p>Still waiting for: <b>${escapeHtml(pending.join(", "))}</b>.</p>`;
-    const subject = isPayment
-      ? authorized
-        ? `IR ${req.code}: payment authorized`
-        : `IR ${req.code}: payment signed by ${signer?.full_name ?? "an approver"}`
-      : authorized
-        ? `IR ${req.code} authorized: you can proceed`
-        : `IR ${req.code} signed by ${signer?.full_name ?? "an approver"}`;
+    const signedRoles = slots.filter((sl) => !openSlots.includes(sl)).flatMap((sl) => sl.roles);
+    const who = `${escapeHtml(signer?.full_name ?? "An approver")} (${escapeHtml(ROLE_LABEL[role])})`;
+    const what = isPayment ? "payment authorization" : "internal request";
+    const pending = openSlots.map(slotLabel).join(", then ");
 
-    await sendEmail({
-      to: initiator.email,
-      subject,
-      html: `<p>Hello ${escapeHtml(initiator.full_name)},</p>
-<p>${who} has signed the ${isPayment ? "payment authorization of your" : ""} internal request:</p>
+    for (const p of profiles ?? []) {
+      if (!p.email) continue;
+      const myTurn = approvers.some(
+        (a) => a.userId === p.id && openSlots.includes(a.slot) && !waitingForPm(a.slot, slots, signedRoles)
+      );
+      const outcome = authorized
+        ? isPayment
+          ? "<p>All required signatures are in: the <b>payment is authorized</b>.</p>"
+          : `<p>All required signatures are in: the request is <b>authorized</b>${
+              p.id === initiatorId ? " and you can proceed with entering the data" : ""
+            }.</p>`
+        : myTurn
+          ? "<p><b>It is now your turn to sign.</b></p>"
+          : `<p>Still waiting for: <b>${escapeHtml(pending)}</b>.</p>`;
+      const subject = authorized
+        ? isPayment
+          ? `IR ${req.code}: payment authorized`
+          : `IR ${req.code} authorized${p.id === initiatorId ? ": you can proceed" : ""}`
+        : myTurn
+          ? `IR ${req.code}: your turn to sign the ${what}`
+          : `IR ${req.code}: ${what} signed by ${signer?.full_name ?? "an approver"}`;
+
+      await sendEmail({
+        to: p.email,
+        subject,
+        html: `<p>Hello ${escapeHtml(p.full_name)},</p>
+<p>${who} has signed the ${what}:</p>
 <p><b>${escapeHtml(req.code)}</b><br>${escapeHtml(req.description)}<br>${req.estimated_price} ${escapeHtml(req.currency)}</p>
 ${outcome}
 ${link ? `<p><a href="${link}">Open the request in PAS</a></p>` : ""}`,
-    });
+      });
+    }
   } catch {
     // notification is best effort
   }
@@ -497,6 +534,7 @@ export async function signIrAuth(requestId: string, role: Role) {
   if (
     !slot ||
     slotSigned(slot, (before ?? []).map((x) => x.signer_role)) ||
+    waitingForPm(slot, slots, (before ?? []).map((x) => x.signer_role as Role)) ||
     (before ?? []).some((x) => x.signed_by === user.id)
   ) {
     revalidatePath(`/requests/${requestId}`);
@@ -542,14 +580,15 @@ export async function signIrAuth(requestId: string, role: Role) {
       await supabase.from("requests").update({ stage: nextStage }).eq("id", requestId);
     }
 
-    await notifyInitiatorOfSignature({
+    await notifySignature({
       supabase,
       requestId,
       signerId: user.id,
       role,
       phase: "ir_auth",
-      authorized: allSigned,
-      pending: open.map(slotLabel),
+      slots,
+      openSlots: open,
+      initiatorId: req.initiated_by,
       req,
     });
   }
@@ -879,7 +918,12 @@ async function notifyPaymentAuthorizers(params: {
     const targets = Array.from(new Set(ids)).filter((id) => id !== preparerId && id !== req.initiated_by);
     if (targets.length === 0) return;
 
-    const { data: profiles } = await supabase.from("profiles").select("full_name, email").in("id", targets);
+    const { data: profiles } = await supabase.from("profiles").select("id, full_name, email").in("id", targets);
+    const pmIds = req.pm_required
+      ? (await slotApprovers(supabase, requestId, paymentSlots({ procCode: req.proc_code, coordinationCost: req.coordination_cost, pmRequired: true })))
+          .filter((a) => a.slot.roles.includes("PM"))
+          .map((a) => a.userId)
+      : [];
 
     const h = await headers();
     const host = h.get("x-forwarded-host") ?? h.get("host");
@@ -894,6 +938,7 @@ async function notifyPaymentAuthorizers(params: {
         html: `<p>Hello ${escapeHtml(p.full_name)},</p>
 <p><b>${escapeHtml(preparedBy)}</b> has prepared a payment authorization that is waiting for your approval:</p>
 <p><b>${escapeHtml(req.code)}</b><br>${escapeHtml(req.description)}<br>${amount} ${escapeHtml(currency)} — ${escapeHtml(beneficiary)}</p>
+${req.pm_required && !pmIds.includes(p.id) ? "<p>The PM signs first: you will receive another email when it is your turn.</p>" : ""}
 ${link ? `<p><a href="${link}">Open the request in PAS</a></p>` : ""}`,
       });
     }
@@ -1006,6 +1051,15 @@ export async function authorizePaymentAuth(paId: string, requestId: string, role
     fail(path, `This payment must be authorized by: ${slots.map(slotLabel).join(" + ")}.`);
   }
 
+  const { data: paSigned } = await supabase
+    .from("payment_authorization_signatures")
+    .select("signer_role")
+    .eq("payment_authorization_id", paId);
+  const mySlot = slots.find((sl) => sl.roles.includes(role));
+  if (mySlot && waitingForPm(mySlot, slots, (paSigned ?? []).map((x) => x.signer_role as Role))) {
+    fail(path, "The PM signs first: you can authorize this payment after the PM has signed.");
+  }
+
   const { data: result, error } = await supabase.rpc("authorize_payment", { pa_id: paId, as_role: role });
   if (error) fail(path, error.message);
   const outcome = (result ?? {}) as { authorized?: boolean; pending?: string[][] };
@@ -1016,23 +1070,19 @@ export async function authorizePaymentAuth(paId: string, requestId: string, role
     .eq("id", paId)
     .maybeSingle();
 
-  if (pa && !outcome.authorized) {
-    // one signature is in, others are still missing: the preparer is told who is still to sign
-    await notifyInitiatorOfSignature({
+  if (pa) {
+    // preparer and approvers are all told; the order (PM first) decides whose turn it is
+    const pendingRoles = (outcome.pending ?? []).flat();
+    await notifySignature({
       supabase,
       requestId,
       signerId: user.id,
       role,
       phase: "payment",
-      authorized: false,
-      pending: (outcome.pending ?? []).map((roles) => roles.join(" or ")),
-      req: {
-        initiated_by: pa.prepared_by,
-        code: req.code,
-        description: req.description,
-        estimated_price: pa.amount,
-        currency: pa.currency,
-      },
+      slots,
+      openSlots: outcome.authorized ? [] : slots.filter((sl) => sl.roles.some((r) => pendingRoles.includes(r))),
+      initiatorId: pa.prepared_by,
+      req: { code: req.code, description: req.description, estimated_price: pa.amount, currency: pa.currency },
     });
   }
 
@@ -1049,23 +1099,7 @@ export async function authorizePaymentAuth(paId: string, requestId: string, role
   }
 
   if (pa && outcome.authorized) {
-    // the preparer learns the payment is authorized...
-    try {
-      const { data: prep } = pa.prepared_by
-        ? await supabase.from("profiles").select("full_name, email").eq("id", pa.prepared_by).maybeSingle()
-        : { data: null };
-      if (prep?.email) {
-        await sendEmail({
-          to: prep.email,
-          subject: `IR ${req.code}: payment authorized`,
-          html: `<p>Hello ${escapeHtml(prep.full_name)},</p>
-<p>The payment authorization of <b>${pa.amount} ${escapeHtml(pa.currency)}</b> to ${escapeHtml(pa.beneficiary)} for <b>${escapeHtml(req.code)}</b> has been approved.</p>`,
-        });
-      }
-    } catch {
-      // best effort
-    }
-    // ...and Contracts is told it can pay
+    // Contracts is told it can pay
     await notifyContractsOfPayment({
       supabase,
       requestId,
