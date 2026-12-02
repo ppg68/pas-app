@@ -79,6 +79,9 @@ export default function Sidebar({
             Fuel prices
           </Link>
         )}
+        <a href="https://oikos-project-admin.vercel.app" target="_blank" rel="noopener noreferrer">
+          Approved projects (AP) ↗
+        </a>
       </nav>
 
       <form action={onSignOut}>
