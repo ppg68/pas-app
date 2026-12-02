@@ -211,7 +211,8 @@ export default function FilesCard({
       }
       const blob = await pdfRes.blob();
       const cd = pdfRes.headers.get("Content-Disposition") ?? "";
-      const name = /filename="([^"]+)"/.exec(cd)?.[1] ?? "Procedure.pdf";
+      const utf8Name = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1];
+      const name = utf8Name ? decodeURIComponent(utf8Name) : /filename="([^"]+)"/.exec(cd)?.[1] ?? "Procedure.pdf";
       const supabase = createClient();
       const path = `${requestId}/00/${crypto.randomUUID()}_${safeName(name)}`;
       const { error: upErr } = await supabase.storage

@@ -266,10 +266,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     sections
   );
   const safe = String(r.code).replace(/[^\p{L}\p{N} _-]+/gu, "").trim() || "IR";
+  // Header values must be ASCII: accented letters travel in filename* (RFC 5987), the plain filename is the fallback.
+  const ascii = safe.normalize("NFD").replace(/[^ -~]/g, "");
   return new Response(new Uint8Array(bytes), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="IR ${safe}.pdf"`,
+      "Content-Disposition": `attachment; filename="IR ${ascii}.pdf"; filename*=UTF-8''${encodeURIComponent(`IR ${safe}.pdf`)}`,
     },
   });
 }
