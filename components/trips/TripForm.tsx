@@ -294,7 +294,7 @@ export default function TripForm({
         </label>
       </Section>
 
-      <Section title="Compenso e anticipo">
+      <Section title="Compenso">
         <div className="field">
           <label>Importo compenso e progetto di scarico del costo</label>
           <select
@@ -312,13 +312,9 @@ export default function TripForm({
           </select>
         </div>
         {allocBlock("compensation", "Compenso")}
-        <div className="field" style={{ maxWidth: 260 }}>
-          <label>Anticipo (indicare importo, €)</label>
-          <MoneyInput name="advance_amount" defaultValue={d.advance_amount ?? ""} placeholder="nessuno" />
-        </div>
       </Section>
 
-      <Section title="Alloggio, vitto e per diem">
+      <Section title="Alloggio, vitto, per diem e anticipo">
         <div className="field">
           <label>Alloggio e vitto</label>
           <select
@@ -365,6 +361,10 @@ export default function TripForm({
             {allocBlock("per_diem", "Per diem")}
           </>
         )}
+        <div className="field" style={{ maxWidth: 260 }}>
+          <label>Anticipo (indicare importo, €)</label>
+          <MoneyInput name="advance_amount" defaultValue={d.advance_amount ?? ""} placeholder="nessuno" />
+        </div>
       </Section>
 
       <Section title="Voli e visti">

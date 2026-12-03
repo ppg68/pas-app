@@ -90,7 +90,6 @@ export function tripSections(r: TripRow, approvals: TripApproval[]): PdfSection[
   sections.push({
     title: "Costi",
     rows: [
-      ["Anticipo", r.advance_amount != null ? `EUR ${money(r.advance_amount)}` : "Nessuno"],
       ["Compenso caricato sul progetto", r.compensation_charged ? (r.compensation_kind === "gross" ? "Compenso lordo o aziendale" : r.compensation_kind === "contract" ? "Compenso giornaliero come da contratto in essere" : "Sì") : "No"],
       [
         "Alloggio e vitto",
@@ -104,6 +103,7 @@ export function tripSections(r: TripRow, approvals: TripApproval[]): PdfSection[
             ],
           ] as [string, string][])
         : []),
+      ["Anticipo", r.advance_amount != null ? `EUR ${money(r.advance_amount)}` : "Nessuno"],
     ],
   });
 
