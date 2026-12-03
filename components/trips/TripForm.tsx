@@ -7,6 +7,7 @@ import MoneyInput from "@/components/MoneyInput";
 import {
   COST_LABEL,
   MISSION_KINDS,
+  PER_DIEM_FORESTERIA,
   PER_DIEM_GRID,
   type Allocation,
   type CompensationKind,
@@ -87,6 +88,7 @@ export default function TripForm({
 
   const perDiem = lodging === "per_diem" || lodging === "free_lodging";
   const rateNum = parseFloat(rate);
+  const grid = lodging === "free_lodging" ? [PER_DIEM_FORESTERIA] : PER_DIEM_GRID;
 
   // the costs that exist for this mission, from the choices made above
   const applicable = new Set<CostType>([
@@ -204,15 +206,9 @@ export default function TripForm({
       </p>
 
       <Section title="Chi parte">
-        <div style={row}>
-          <div className="field" style={col(2, 220)}>
-            <label>Nome e cognome *</label>
-            <input name="traveler_name" defaultValue={d.traveler_name ?? ""} required />
-          </div>
-          <div className="field" style={col(1, 200)}>
-            <label>Indirizzo mail</label>
-            <input name="traveler_email" type="email" defaultValue={d.traveler_email ?? ""} />
-          </div>
+        <div className="field">
+          <label>Nome e cognome *</label>
+          <input name="traveler_name" defaultValue={d.traveler_name ?? ""} required />
         </div>
         <label className="checkbox-row">
           <input type="checkbox" name="public_employee" defaultChecked={d.public_employee ?? false} /> Dipendente pubblico (serve l&apos;autorizzazione)
@@ -324,11 +320,13 @@ export default function TripForm({
               const v = e.target.value as LodgingMode;
               setLodging(v);
               if (v === "per_diem" || v === "free_lodging") seed("per_diem");
+              // with Oikos lodging there is only one per diem
+              if (v === "free_lodging") setRate(String(PER_DIEM_FORESTERIA.company));
             }}
           >
-            <option value="per_diem">Per diem (come da griglia qui sotto)</option>
+            <option value="per_diem">Per diem senza foresteria (come da griglia qui sotto)</option>
             <option value="receipts">Rimborso piè di lista, in tal caso il collaboratore non percepirà per diem</option>
-            <option value="free_lodging">Alloggio gratuito presso struttura Oikos (in tal caso il per diem sarà riproporzionato)</option>
+            <option value="free_lodging">Per diem + Alloggio gratuito presso struttura Oikos (per diem riproporzionato)</option>
             <option value="self">A carico del collaboratore</option>
           </select>
         </div>
@@ -337,13 +335,13 @@ export default function TripForm({
             <div className="field">
               <label>Per diem: griglie Oikos da applicare a missioni di massimo 3 settimane (costo aziendale)</label>
               <select
-                value={PER_DIEM_GRID.findIndex((g) => g.company === rateNum) >= 0 ? String(PER_DIEM_GRID.findIndex((g) => g.company === rateNum)) : ""}
+                value={grid.findIndex((g) => g.company === rateNum) >= 0 ? String(grid.findIndex((g) => g.company === rateNum)) : ""}
                 onChange={(e) => {
-                  if (e.target.value !== "") setRate(String(PER_DIEM_GRID[Number(e.target.value)].company));
+                  if (e.target.value !== "") setRate(String(grid[Number(e.target.value)].company));
                 }}
               >
-                <option value="">Altro importo (scrivilo qui sotto)</option>
-                {PER_DIEM_GRID.map((g, i) => (
+                <option value="">{lodging === "free_lodging" ? "Seleziona il per diem…" : "Altro importo (scrivilo qui sotto)"}</option>
+                {grid.map((g, i) => (
                   <option key={i} value={i}>
                     pari a circa Euro {g.company.toLocaleString("it-IT", { minimumFractionDigits: 2 })} di costo aziendale - {g.label}
                   </option>

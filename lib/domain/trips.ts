@@ -32,7 +32,7 @@ export const LODGING_LABEL: Record<LodgingMode, string> = {
   none: "Nessun rimborso di vitto e alloggio",
   per_diem: "Per diem (importo giornaliero forfettario)",
   receipts: "Rimborso a piè di lista (senza per diem)",
-  free_lodging: "Alloggio gratuito presso una struttura Oikos (per diem riproporzionato)",
+  free_lodging: "Per diem + alloggio gratuito presso struttura Oikos (per diem riproporzionato)",
   self: "A carico del viaggiatore",
 };
 
@@ -64,12 +64,15 @@ export const TRANSPORT_LABEL: Record<string, string> = Object.fromEntries(TRANSP
 // (employee / Co.Co.Co.) that goes into the letter. Valid for missions up to 3 weeks; longer ones need an agreement
 // with the Direction. Edit this list when the grid changes.
 export const PER_DIEM_GRID: { label: string; company: number; employee: number; cococo: number }[] = [
-  { label: "Missione con foresteria, tutti i paesi / Europa", company: 150, employee: 133.5, cococo: 136 },
+  { label: "Missione tutti i paesi / Europa", company: 150, employee: 133.5, cococo: 136 },
   { label: "Missioni in Libano, Mozambico", company: 190, employee: 164, cococo: 168.5 },
   { label: "Missioni in Tanzania, Thailandia", company: 160, employee: 141, cococo: 144.5 },
   { label: "Missioni in Tunisia", company: 159, employee: 140.5, cococo: 143.5 },
   { label: "Altre destinazioni extra UE dove Istituto Oikos presta consulenze o svolge missioni istituzionali (*)", company: 150, employee: 133.5, cococo: 136 },
 ];
+
+/** The only per diem when Oikos gives the lodging. */
+export const PER_DIEM_FORESTERIA: (typeof PER_DIEM_GRID)[number] = { label: "Missione con foresteria", company: 150, employee: 133.5, cococo: 136 };
 
 /** "Tipologia Missione" of the activation sheet: one choice that sets the traveler type and where. */
 export const MISSION_KINDS: { key: string; label: string; traveler_type: TravelerType; scope: TripScope | null }[] = [

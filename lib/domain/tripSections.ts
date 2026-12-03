@@ -31,7 +31,7 @@ export function tripSections(r: TripRow, approvals: TripApproval[]): PdfSection[
     title: "Viaggiatore",
     rows: [
       ["Nome", r.traveler_name],
-      ["Email", r.traveler_email ?? ""],
+      ...(r.traveler_email ? ([["Email", r.traveler_email]] as [string, string][]) : []),
       ...(italy ? [] : ([["Tipologia", TRAVELER_LABEL[r.traveler_type]]] as [string, string][])),
       ["Dipendente pubblico", r.public_employee ? "Sì (serve l'autorizzazione)" : italy ? "" : "No"],
       ["Ruolo", r.role_title ?? ""],
@@ -93,7 +93,11 @@ export function tripSections(r: TripRow, approvals: TripApproval[]): PdfSection[
       ["Compenso caricato sul progetto", r.compensation_charged ? (r.compensation_kind === "gross" ? "Compenso lordo o aziendale" : r.compensation_kind === "contract" ? "Compenso giornaliero come da contratto in essere" : "Sì") : "No"],
       [
         "Alloggio e vitto",
-        r.lodging_mode === "receipts" && r.reimb_kind ? REIMB_LABEL[r.reimb_kind] : LODGING_LABEL[r.lodging_mode],
+        r.lodging_mode === "receipts" && r.reimb_kind
+          ? REIMB_LABEL[r.reimb_kind]
+          : !italy && r.lodging_mode === "per_diem"
+            ? "Per diem senza foresteria"
+            : LODGING_LABEL[r.lodging_mode],
       ],
       ...((r.lodging_mode === "per_diem" || r.lodging_mode === "free_lodging") && r.per_diem_rate
         ? ([
