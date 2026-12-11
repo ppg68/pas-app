@@ -9,6 +9,7 @@ import {
   slotLabel,
   slotSigned,
   slotRoleFor,
+  slotRoleForDesignated,
   canSign,
   documentsComplete,
   DOCS_BY_PROC,
@@ -195,6 +196,8 @@ export default async function RequestDetailPage({
     pmRequired: request.pm_required,
   });
   // the designated approver of a slot (stored under the role they hold)
+  const designatedUsers = new Map<Role, string>((approverRows ?? []).map((a) => [a.signer_role as Role, a.user_id as string]));
+  const roleFor = (sl: ReturnType<typeof irSlots>[number]) => slotRoleForDesignated(sl, roles, designatedUsers, userId);
   const approverOfSlot = (roles: Role[]) => roles.map((r) => approverByRole.get(r)).find((x) => !!x);
   // who signed an IR slot
   const irSignatureOf = (roles: Role[]) => roles.map((r) => irSignedRoles.get(r)).find((x) => !!x);
@@ -461,7 +464,7 @@ export default async function RequestDetailPage({
         <h2 style={{ fontSize: 14, fontWeight: 500, marginBottom: 10 }}>IR approval</h2>
         {irSlotList.map((slot) => {
           const signature = irSignatureOf(slot.roles);
-          const myRole = slotRoleFor(slot, roles);
+          const myRole = roleFor(slot);
           const afterPm = !signature && waitingForPm(slot, irSlotList, irSignedRoles.keys());
           const canShowButton =
             request.stage === "ir_auth" && !signature && !!myRole && iCanAct && !iHaveSignedIr && !afterPm;
@@ -532,8 +535,8 @@ export default async function RequestDetailPage({
           </p>
         )}
         {request.stage === "ir_auth" && iCanAct && !iHaveSignedIr && (() => {
-          const openSlot = irSlotList.find((sl) => !irSignatureOf(sl.roles) && slotRoleFor(sl, roles));
-          const rejectRole = openSlot ? slotRoleFor(openSlot, roles) : null;
+          const openSlot = irSlotList.find((sl) => !irSignatureOf(sl.roles) && roleFor(sl));
+          const rejectRole = openSlot ? roleFor(openSlot) : null;
           if (!rejectRole) return null;
           return (
             <form
@@ -636,9 +639,9 @@ export default async function RequestDetailPage({
             const iSigned = sigs.some((x) => x.signed_by === userId);
             // slots still open that I could sign
             const mySlot = paySlotList.find(
-              (sl) => !slotSigned(sl, signedRoles) && slotRoleFor(sl, roles) && !waitingForPm(sl, paySlotList, signedRoles)
+              (sl) => !slotSigned(sl, signedRoles) && roleFor(sl) && !waitingForPm(sl, paySlotList, signedRoles)
             );
-            const myRole = mySlot ? slotRoleFor(mySlot, roles) : undefined;
+            const myRole = mySlot ? roleFor(mySlot) : undefined;
             const canApprove =
               request.stage === "payment" &&
               a.status === "pending" &&

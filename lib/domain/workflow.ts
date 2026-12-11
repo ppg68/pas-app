@@ -15,6 +15,7 @@ import {
   PROC_CONFIG,
   paymentSlots,
   irSlots,
+  slotRoleForDesignated,
   pmSigns,
   waitingForPm,
   slotLabel,
@@ -421,6 +422,19 @@ ${link ? `<p><a href="${link}">Open the request in PAS</a></p>` : ""}`,
  * An approver rejects the request at the IR approval stage (errors in the compilation, etc.).
  * The reason is mandatory; the request is closed as "rejected" and the requester opens a new one.
  */
+/** True when the request designates a different person for this slot (see slotRoleForDesignated). */
+async function notDesignatedFor(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  requestId: string,
+  slot: SignSlot,
+  role: Role,
+  userId: string
+): Promise<boolean> {
+  const { data } = await supabase.from("request_approvers").select("signer_role, user_id").eq("request_id", requestId);
+  const designated = new Map<Role, string>((data ?? []).map((a) => [a.signer_role as Role, a.user_id as string]));
+  return slotRoleForDesignated(slot, new Set<Role>([role]), designated, userId) === undefined;
+}
+
 export async function rejectIrAuth(requestId: string, role: Role, formData: FormData) {
   const supabase = await createClient();
   const {
@@ -447,7 +461,8 @@ export async function rejectIrAuth(requestId: string, role: Role, formData: Form
     pmRequired: req.pm_required,
   });
   // same eligibility as signing: a required role, and not the person who created the request
-  if (!slots.some((sl) => sl.roles.includes(role)) || req.initiated_by === user.id) {
+  const rejectSlot = slots.find((sl) => sl.roles.includes(role));
+  if (!rejectSlot || req.initiated_by === user.id || (await notDesignatedFor(supabase, requestId, rejectSlot, role, user.id))) {
     revalidatePath(path);
     return;
   }
@@ -535,7 +550,8 @@ export async function signIrAuth(requestId: string, role: Role) {
     !slot ||
     slotSigned(slot, (before ?? []).map((x) => x.signer_role)) ||
     waitingForPm(slot, slots, (before ?? []).map((x) => x.signer_role as Role)) ||
-    (before ?? []).some((x) => x.signed_by === user.id)
+    (before ?? []).some((x) => x.signed_by === user.id) ||
+    (await notDesignatedFor(supabase, requestId, slot, role, user.id))
   ) {
     revalidatePath(`/requests/${requestId}`);
     return;
@@ -1056,6 +1072,9 @@ export async function authorizePaymentAuth(paId: string, requestId: string, role
     .select("signer_role")
     .eq("payment_authorization_id", paId);
   const mySlot = slots.find((sl) => sl.roles.includes(role));
+  if (mySlot && (await notDesignatedFor(supabase, requestId, mySlot, role, user!.id))) {
+    fail(path, "You are not the approver designated for this request.");
+  }
   if (mySlot && waitingForPm(mySlot, slots, (paSigned ?? []).map((x) => x.signer_role as Role))) {
     fail(path, "The PM signs first: you can authorize this payment after the PM has signed.");
   }

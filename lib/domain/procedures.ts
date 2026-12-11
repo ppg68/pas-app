@@ -216,6 +216,22 @@ export function slotRoleFor(slot: SignSlot, mine: Set<Role>): Role | undefined {
   return slot.roles.find((r) => mine.has(r));
 }
 
+/**
+ * Designation check: when the request designates an approver for a slot (request_approvers), only that
+ * person may sign or reject it, even if someone else holds the same role (roles are global, not per project).
+ * Slots with no designation stay open to any role holder. `designated` maps role -> user id.
+ */
+export function slotRoleForDesignated(
+  slot: SignSlot,
+  mine: Set<Role>,
+  designated: Map<Role, string>,
+  userId: string
+): Role | undefined {
+  const designatedRoles = slot.roles.filter((r) => designated.has(r));
+  if (designatedRoles.length === 0) return slotRoleFor(slot, mine);
+  return designatedRoles.find((r) => designated.get(r) === userId && mine.has(r));
+}
+
 /** Segregation of duties: whoever initiated the request cannot sign it (IR approval or payment). */
 export function canSign(userId: string, initiatedBy: string): boolean {
   return userId !== initiatedBy;
