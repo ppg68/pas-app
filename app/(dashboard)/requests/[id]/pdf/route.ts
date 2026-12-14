@@ -263,10 +263,21 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if ((audit ?? []).length > 0) {
     sections.push({
       title: "History",
-      rows: (audit ?? []).map((a) => [
-        when(a.ts),
-        `${a.action.replace(/_/g, " ")}${a.user_id ? ` - ${name(a.user_id)}` : ""}${a.role ? ` (${ROLE_LABEL[a.role as Role] ?? a.role})` : ""}`,
-      ]),
+      // the last signature also authorizes the payment: the database logs both, shown here as one line
+      rows: (audit ?? []).flatMap((a, i, all): [string, string][] => {
+        const same = (x?: (typeof all)[number]) => !!x && x.user_id === a.user_id && x.role === a.role;
+        if (a.action === "payment_signed" && all[i + 1]?.action === "payment_authorized" && same(all[i + 1])) return [];
+        const action =
+          a.action === "payment_authorized" && all[i - 1]?.action === "payment_signed" && same(all[i - 1])
+            ? "payment signed and authorized"
+            : a.action.replace(/_/g, " ");
+        return [
+          [
+            when(a.ts),
+            `${action}${a.user_id ? ` - ${name(a.user_id)}` : ""}${a.role ? ` (${ROLE_LABEL[a.role as Role] ?? a.role})` : ""}`,
+          ],
+        ];
+      }),
     });
   }
 
