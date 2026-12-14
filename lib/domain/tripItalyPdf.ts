@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { pdfClean as clean } from "@/lib/domain/pdfText";
 import { OIKOS_LOGO_BASE64 } from "@/lib/domain/oikosLogo";
 import { dateOnly, dt, money, type CostType, type TripApproval, type TripRow } from "@/lib/domain/trips";
 
@@ -11,9 +12,6 @@ const M = 56;
 const SIZE = 10.5;
 const LEAD = 15;
 
-function clean(text: string): string {
-  return String(text ?? "").replace(/[^\x20-\x7E\xA0-\xFF—–…‘’“”•€\n]/g, "?");
-}
 
 export async function buildItalyTripPdf(r: TripRow, approvals: TripApproval[]) {
   const pdf = await PDFDocument.create();

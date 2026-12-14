@@ -31,6 +31,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     });
   }
 
+  const approver = approvals.find((a) => a.signer_role === "PM");
   const bytes = await buildRequestPdf(
     {
       title: `Trasferta ${r.number}`,
@@ -40,11 +41,13 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     },
     [
       ...tripSections(r, approvals),
-      // closing statement of the activation sheet, with the name of the person who approves
+      // chiusura della scheda di attivazione: chi autorizza e quando, con l'approvazione registrata nel PAS
       {
-        title: "Authorization",
+        title: "Autorizzazione",
         notes: [
-          `The undersigned ${approvals.find((a) => a.signer_role === "PM")?.user_name ?? "____________"}, in the capacity of Director / Area Manager / Unit Coordinator (leave only the position held), authorizes the following business trip / mission.`,
+          approver?.signed_at
+            ? `${approver.user_name} autorizza la trasferta / missione sopra descritta.\nApprovata elettronicamente da ${approver.user_name} il ${dt(approver.signed_at)}, con accesso personale al PAS.`
+            : `In attesa di approvazione elettronica nel PAS${approver ? ` da parte di ${approver.user_name}` : ""}.`,
         ],
       },
     ]

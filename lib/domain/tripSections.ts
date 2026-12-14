@@ -68,7 +68,10 @@ export function tripSections(r: TripRow, approvals: TripApproval[]): PdfSection[
           ? `${dateOnly(r.start_date)} (1 giorno)`
           : `dal ${dateOnly(r.start_date)} al ${dateOnly(r.end_date)} (${days} giorni)`,
       ],
-      ["Mezzi di trasporto", r.transport.map((t) => TRANSPORT_LABEL[t] ?? t).join(", ")],
+      // il modulo estero non chiede i mezzi di trasporto: la riga compare solo se ci sono
+      ...(italy || r.transport.length
+        ? ([["Mezzi di trasporto", r.transport.map((t) => TRANSPORT_LABEL[t] ?? t).join(", ")]] as [string, string][])
+        : []),
       ...(italy ? ([["Motivi", r.tdr ?? ""]] as [string, string][]) : []),
     ],
   });

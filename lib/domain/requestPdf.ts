@@ -1,4 +1,5 @@
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { pdfClean as clean } from "@/lib/domain/pdfText";
 
 export type PdfSection = {
   title: string;
@@ -13,10 +14,6 @@ const PAGE_H = 841.89;
 const MARGIN = 40;
 const LABEL_W = 150;
 
-// the standard PDF fonts only cover WinAnsi: anything else becomes "?"
-function clean(text: string): string {
-  return String(text ?? "").replace(/[^\x20-\x7E\xA0-\xFF—–…‘’“”•€\n]/g, "?");
-}
 
 /** Builds the A4 PDF of a whole IR procedure: header, then one table per section. */
 export async function buildRequestPdf(
