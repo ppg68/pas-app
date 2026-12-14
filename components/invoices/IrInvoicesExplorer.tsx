@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import ColumnFilter from "@/components/ColumnFilter";
 import MoneyInput from "@/components/MoneyInput";
 import { useRowFlash } from "@/lib/useRowFlash";
 import Link from "next/link";
@@ -139,6 +140,7 @@ export default function IrInvoicesExplorer({
   const [paFilter, setPaFilter] = useState<PaFilter>("all");
   const [sortBy, setSortBy] = useState<SortBy>("default");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [columnFilters, setColumnFilters] = useState<Record<string, Set<string>>>({});
   const [exporting, setExporting] = useState(false);
 
   function toggleSort(col: SortBy) {
@@ -195,7 +197,8 @@ This cannot be undone.`)) return;
     void deleteInvoice(id);
   }
 
-  const filtered = useMemo(() => {
+  // rows left by the search box and the two menus, before the column autofilters
+  const searched = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     let list = rows;
     if (paidFilter === "unpaid") list = list.filter((r) => payStatus(r) === "unpaid");
@@ -222,12 +225,76 @@ This cannot be undone.`)) return;
     return sorted;
   }, [rows, searchQuery, paidFilter, paFilter, sortBy, sortDir, projectCups]);
 
+  /** What a column shows for a row: the text listed and matched by its autofilter, and how to order it. */
+  function filterCell(r: IrInvoiceListRow, key: Col["key"]): { text: string; order: string | number } {
+    const money = (n: number | null | undefined, suffix = "") =>
+      n === null || n === undefined ? { text: "", order: Infinity } : { text: formatMoney(n) + suffix, order: n };
+    const day = (d: string | null) =>
+      d ? { text: new Date(d).toLocaleDateString("en-GB"), order: d } : { text: "", order: "" };
+    if (key === "due_date") return day(r.due_date);
+    if (key === "payment_date") {
+      const st = payStatus(r);
+      if (st === "partial") return { text: "Partial", order: "partial" };
+      if (st === "paid") return r.payment_date ? day(r.payment_date) : { text: "Paid", order: "paid" };
+      return r.toPay > 0 ? { text: "to pay", order: "to pay" } : { text: "", order: "" };
+    }
+    if (key === "amount") return money(r.amount);
+    if (key === "paid") return money(r.paid > 0 ? r.paid : null);
+    if (key === "remaining") return money(remainingOf(r) > 0.005 ? remainingOf(r) : null);
+    if (key === "contract_value" || key === "balance_due") {
+      const f = contractFigures(r);
+      if (!f) return money(null);
+      return money(key === "contract_value" ? f.value : f.balance, f.cur !== r.currency ? ` ${f.cur}` : "");
+    }
+    const text =
+      key === "pa_signed"
+        ? r.pa_signed ? "Yes" : "No"
+        : key === "cup"
+          ? (projectCupOf(r) ?? r.cup ?? "")
+          : String(r[key] ?? "");
+    return { text, order: text };
+  }
+
+  const matchesColumns = (r: IrInvoiceListRow, except?: string) =>
+    Object.entries(columnFilters).every(
+      ([key, allowed]) => key === except || allowed.has(filterCell(r, key as Col["key"]).text)
+    );
+
+  const filtered = searched.filter((r) => matchesColumns(r));
+
+  /** Values offered by a column's autofilter: those left by all the other filters, as in Excel. */
+  function columnValues(key: Col["key"]): string[] {
+    const cells = searched.filter((r) => matchesColumns(r, key)).map((r) => filterCell(r, key));
+    cells.sort((a, b) =>
+      typeof a.order === "number" && typeof b.order === "number"
+        ? a.order - b.order
+        : String(a.order).localeCompare(String(b.order), undefined, { numeric: true })
+    );
+    return [...new Set(cells.map((c) => c.text))];
+  }
+
+  const columnFilterButton = (col: Col) => (
+    <ColumnFilter
+      label={col.label}
+      values={() => columnValues(col.key)}
+      selected={columnFilters[col.key] ?? null}
+      onChange={(next) =>
+        setColumnFilters((prev) => {
+          const copy = { ...prev };
+          if (next) copy[col.key] = next;
+          else delete copy[col.key];
+          return copy;
+        })
+      }
+    />
+  );
+
   async function exportExcel() {
-    if (rows.length === 0) return;
+    if (filtered.length === 0) return;
     setExporting(true);
     try {
       const XLSX = await import("xlsx");
-      const exportRows = rows.map((r) => ({
+      const exportRows = filtered.map((r) => ({
         IR: r.ir_number || "",
         Protocol: r.protocol || "",
         "Contract #": r.contract_number || "",
@@ -409,13 +476,18 @@ This cannot be undone.`)) return;
         }}
       >
         <div style={{ fontSize: 13, color: "var(--ink-soft)" }}>
-          {`Invoices (${filtered.length}) · EUR total ${formatMoney(totalAmount)} (other currencies excluded)`}
+          {`Invoices (${filtered.length}${filtered.length === rows.length ? "" : ` of ${rows.length}`}) · EUR total ${formatMoney(totalAmount)} (other currencies excluded)`}
+          {Object.keys(columnFilters).length > 0 && (
+            <button type="button" className="col-filter-reset" onClick={() => setColumnFilters({})}>
+              Clear column filters
+            </button>
+          )}
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <Link href="/invoices/new" className="ghost">
             + New invoice
           </Link>
-          <button type="button" className="export" onClick={exportExcel} disabled={rows.length === 0 || exporting}>
+          <button type="button" className="export" onClick={exportExcel} disabled={filtered.length === 0 || exporting}>
             {exporting ? "Exporting…" : "Export Excel"}
           </button>
         </div>
@@ -454,7 +526,7 @@ This cannot be undone.`)) return;
 
       {filtered.length === 0 && <p className="empty">No invoices match.</p>}
 
-      {filtered.length > 0 && (
+      {rows.length > 0 && (
         <div className="table-wrap fit-screen">
           <table style={{ width: "max-content" }}>
             <thead>
@@ -474,6 +546,7 @@ This cannot be undone.`)) return;
                   >
                     {col.label}
                     {col.sort ? sortArrow(col.sort) : ""}
+                    {columnFilterButton(col)}
                   </th>
                 ))}
                 <th></th>
@@ -487,6 +560,7 @@ This cannot be undone.`)) return;
                   >
                     {col.label}
                     {col.sort ? sortArrow(col.sort) : ""}
+                    {columnFilterButton(col)}
                   </th>
                 ))}
               </tr>

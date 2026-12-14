@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { deleteRequest } from "@/lib/domain/workflow";
 import { formatDateIT, formatMoney } from "@/lib/domain/contracts";
-import ColumnFilter from "./ColumnFilter";
+import ColumnFilter from "@/components/ColumnFilter";
 import {
   procConfigFor,
   STAGE_LABELS,
