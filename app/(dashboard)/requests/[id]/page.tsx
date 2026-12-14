@@ -27,6 +27,7 @@ import {
   selectWinner,
   authorizePaymentAuth,
   linkAdvanceInvoice,
+  addPaInvoice,
 } from "@/lib/domain/workflow";
 import SubmitButton from "@/components/SubmitButton";
 import PaymentAuthorizationForm from "@/components/requests/PaymentAuthorizationForm";
@@ -125,6 +126,17 @@ export default async function RequestDetailPage({
       .order("created_at", { ascending: true }),
   ]);
   const paIds = (payAuths ?? []).map((a) => a.id);
+  // further invoices of each authorization (the first one is on the authorization itself)
+  const { data: paExtraInvoices } = paIds.length
+    ? await supabase
+        .from("payment_authorization_invoices")
+        .select("payment_authorization_id, invoice_id")
+        .in("payment_authorization_id", paIds)
+        .order("added_at", { ascending: true })
+    : { data: [] as { payment_authorization_id: string; invoice_id: string }[] };
+  const linkedInvoiceIds = new Set(
+    [...(payAuths ?? []), ...(paExtraInvoices ?? [])].map((x) => x.invoice_id).filter((v): v is string => !!v)
+  );
   const { data: paSignatures } = paIds.length
     ? await supabase
         .from("payment_authorization_signatures")
@@ -650,6 +662,16 @@ export default async function RequestDetailPage({
               !iSigned &&
               !!myRole;
             const inv = (requestInvoices ?? []).find((x) => x.id === a.invoice_id);
+            const invList = [
+              a.invoice_id,
+              ...(paExtraInvoices ?? []).filter((x) => x.payment_authorization_id === a.id).map((x) => x.invoice_id),
+            ]
+              .map((invId) => (requestInvoices ?? []).find((x) => x.id === invId))
+              .filter((x): x is NonNullable<typeof x> => !!x);
+            const invTotal = invList.reduce((s, x) => s + x.amount, 0);
+            const freeInvoices = (requestInvoices ?? []).filter((i) => !linkedInvoiceIds.has(i.id));
+            const canLink =
+              request.initiated_by === userId || a.prepared_by === userId || roles.has("CONTRACTS" as Role) || roles.has("ADMIN" as Role);
             return (
               <div
                 key={a.id}
@@ -686,7 +708,26 @@ export default async function RequestDetailPage({
                               ],
                             ] as [string, React.ReactNode][])
                           : []),
-                        ["Invoice", inv ? `${inv.supplier ?? "—"}${inv.protocol ? ` · ${inv.protocol}` : ""}` : "—"],
+                        [
+                          invList.length > 1 ? "Invoices" : "Invoice",
+                          invList.length === 0 ? (
+                            "—"
+                          ) : (
+                            <div key="inv">
+                              {invList.map((x) => (
+                                <div key={x.id}>
+                                  {x.supplier ?? "—"}
+                                  {x.protocol ? ` · ${x.protocol}` : ""} · {money(x.amount)} {x.currency}
+                                </div>
+                              ))}
+                              {invTotal > a.amount + 0.01 && (
+                                <div style={{ color: "#B3261E", fontSize: 12 }}>
+                                  These invoices total {money(invTotal)}, this authorization covers {money(a.amount)} {a.currency}.
+                                </div>
+                              )}
+                            </div>
+                          ),
+                        ],
                         ["Beneficiary", a.beneficiary],
                         [
                           "IBAN / payment details",
@@ -754,9 +795,7 @@ export default async function RequestDetailPage({
                   </tbody>
                 </table>
                 {a.is_advance && !a.invoice_id && (() => {
-                  const taken = new Set((payAuths ?? []).map((x) => x.invoice_id).filter((v): v is string => !!v));
-                  const free = (requestInvoices ?? []).filter((i) => !taken.has(i.id));
-                  const canLink = request.initiated_by === userId || a.prepared_by === userId || roles.has("CONTRACTS" as Role) || roles.has("ADMIN" as Role);
+                  const free = freeInvoices;
                   if (!canLink) return null;
                   return free.length === 0 ? (
                     <p style={{ fontSize: 12, color: "var(--ink-soft)", marginTop: 10 }}>
@@ -778,6 +817,21 @@ export default async function RequestDetailPage({
                     </form>
                   );
                 })()}
+                {canLink && !(a.is_advance && !a.invoice_id) && freeInvoices.length > 0 && (
+                  <form action={addPaInvoice.bind(null, a.id, request.id)} style={{ marginTop: 10, display: "flex", gap: 8, alignItems: "center" }}>
+                    <select name="invoice_id" required defaultValue="" style={{ maxWidth: 420 }}>
+                      <option value="">— {invList.length > 0 ? "another invoice" : "invoice"} of this payment —</option>
+                      {freeInvoices.map((i) => (
+                        <option key={i.id} value={i.id}>
+                          {`${i.supplier ?? "—"} — ${money(i.amount)} ${i.currency}${i.protocol ? ` — ${i.protocol}` : ""}`}
+                        </option>
+                      ))}
+                    </select>
+                    <button type="submit" className="ghost">
+                      Add invoice
+                    </button>
+                  </form>
+                )}
                 {canApprove && myRole && (
                   <form action={authorizePaymentAuth.bind(null, a.id, request.id, myRole)} style={{ marginTop: 10 }}>
                     <button type="submit" className="primary">

@@ -837,15 +837,22 @@ export async function createPaymentAuthorization(requestId: string, formData: Fo
     }
   }
 
-  let invoiceId = isAdvance ? null : text("invoice_id") || null;
+  const chosen = isAdvance ? [] : formData.getAll("invoice_ids").map(String).filter(Boolean);
+  let invoiceId: string | null = chosen[0] ?? null;
   if (!invoiceId && !isAdvance) {
     // No invoice chosen: if the request has exactly one invoice not yet covered by a payment
     // authorization, it is the one this payment refers to (so "PA signed" gets ticked on approval).
     const [{ data: invs }, { data: used }] = await Promise.all([
       supabase.from("invoices").select("id").eq("request_id", requestId),
-      supabase.from("payment_authorizations").select("invoice_id").eq("request_id", requestId),
+      supabase.from("payment_authorizations").select("id, invoice_id").eq("request_id", requestId),
     ]);
-    const usedIds = new Set((used ?? []).map((u) => u.invoice_id).filter((v): v is string => !!v));
+    const paIds = (used ?? []).map((u) => u.id);
+    const { data: extra } = paIds.length
+      ? await supabase.from("payment_authorization_invoices").select("invoice_id").in("payment_authorization_id", paIds)
+      : { data: [] as { invoice_id: string }[] };
+    const usedIds = new Set(
+      [...(used ?? []), ...(extra ?? [])].map((u) => u.invoice_id).filter((v): v is string => !!v)
+    );
     const free = (invs ?? []).filter((i) => !usedIds.has(i.id));
     if (free.length === 1) invoiceId = free[0].id;
   }
@@ -871,6 +878,12 @@ export async function createPaymentAuthorization(requestId: string, formData: Fo
     advance_reason_other: isAdvance && advanceReason === "other" ? advanceReasonOther : null,
   }).select("id").single();
   if (error || !created) fail(path, error?.message ?? "Unable to save the payment authorization.");
+
+  // the further invoices ticked on the form
+  for (const extraId of chosen.slice(1)) {
+    const { error: linkError } = await supabase.rpc("add_pa_invoice", { pa_id: created.id, inv_id: extraId });
+    if (linkError) fail(path, `Payment authorization saved, but an invoice was not linked: ${linkError.message}`);
+  }
 
   await supabase.from("audit_log").insert({
     request_id: requestId,
@@ -1011,6 +1024,21 @@ export async function addIncrement(requestId: string, formData: FormData) {
   redirect(path);
 }
 
+/** Adds a further invoice to a payment authorization already prepared. */
+export async function addPaInvoice(paId: string, requestId: string, formData: FormData) {
+  const path = `/requests/${requestId}`;
+  const supabase = await createClient();
+  const invoiceId = String(formData.get("invoice_id") || "").trim();
+  if (!invoiceId) fail(path, "Choose the invoice to add.");
+
+  const { error } = await supabase.rpc("add_pa_invoice", { pa_id: paId, inv_id: invoiceId });
+  if (error) fail(path, error.message);
+
+  revalidatePath(path);
+  revalidatePath("/invoices");
+  redirect(path);
+}
+
 /** Links the invoice that finally arrived to an advance payment (closes the advance). */
 export async function linkAdvanceInvoice(paId: string, requestId: string, formData: FormData) {
   const path = `/requests/${requestId}`;
@@ -1020,23 +1048,6 @@ export async function linkAdvanceInvoice(paId: string, requestId: string, formDa
 
   const { error } = await supabase.rpc("link_advance_invoice", { pa_id: paId, inv_id: invoiceId });
   if (error) fail(path, error.message);
-
-  // the invoice gets the payment row of the (already authorized) advance, as for any other payment
-  const { data: pa } = await supabase
-    .from("payment_authorizations")
-    .select("amount, status")
-    .eq("id", paId)
-    .maybeSingle();
-  if (pa && pa.status === "authorized") {
-    try {
-      await supabase.from("invoice_payments").upsert(
-        { invoice_id: invoiceId, payment_authorization_id: paId, amount: pa.amount, note: "Advance payment: invoice received" },
-        { onConflict: "payment_authorization_id", ignoreDuplicates: true }
-      );
-    } catch {
-      // best effort
-    }
-  }
 
   revalidatePath(path);
   revalidatePath("/advances");
@@ -1085,7 +1096,7 @@ export async function authorizePaymentAuth(paId: string, requestId: string, role
 
   const { data: pa } = await supabase
     .from("payment_authorizations")
-    .select("prepared_by, amount, currency, beneficiary, invoice_id")
+    .select("prepared_by, amount, currency, beneficiary")
     .eq("id", paId)
     .maybeSingle();
 
@@ -1103,18 +1114,6 @@ export async function authorizePaymentAuth(paId: string, requestId: string, role
       initiatorId: pa.prepared_by,
       req: { code: req.code, description: req.description, estimated_price: pa.amount, currency: pa.currency },
     });
-  }
-
-  if (pa && outcome.authorized && pa.invoice_id) {
-    // the invoice gets a payment row for this authorization: Administration fills in the date when it pays
-    try {
-      await supabase.from("invoice_payments").upsert(
-        { invoice_id: pa.invoice_id, payment_authorization_id: paId, amount: pa.amount, note: "Payment authorization approved" },
-        { onConflict: "payment_authorization_id", ignoreDuplicates: true }
-      );
-    } catch {
-      // best effort
-    }
   }
 
   if (pa && outcome.authorized) {

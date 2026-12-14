@@ -39,7 +39,7 @@ export default function PaymentAuthorizationForm({
 }) {
   // a single invoice on the request is the obvious one: preselected
   const only = invoices.length === 1 ? invoices[0] : null;
-  const [invoiceId, setInvoiceId] = useState(only?.id ?? "");
+  const [invoiceIds, setInvoiceIds] = useState<string[]>(only ? [only.id] : []);
   const [beneficiary, setBeneficiary] = useState(only?.supplier ?? winnerSupplier ?? "");
   const [amount, setAmount] = useState(only ? String(only.amount) : "");
   // the payment is always in the currency of the IR (it is not a free field: it keeps the balance consistent)
@@ -67,12 +67,13 @@ export default function PaymentAuthorizationForm({
     if (!balanceTouched) setBalance(suggestedBalance(v));
   }
 
-  function onInvoice(id: string) {
-    setInvoiceId(id);
-    const inv = invoices.find((i) => i.id === id);
-    if (!inv) return;
-    if (inv.supplier) setBeneficiary(inv.supplier);
-    onAmount(String(inv.amount));
+  function toggleInvoice(id: string) {
+    const next = invoiceIds.includes(id) ? invoiceIds.filter((x) => x !== id) : [...invoiceIds, id];
+    setInvoiceIds(next);
+    const chosen = invoices.filter((i) => next.includes(i.id));
+    if (chosen.length === 0) return;
+    if (chosen[0].supplier) setBeneficiary(chosen[0].supplier);
+    onAmount(String(Math.round(chosen.reduce((s, i) => s + i.amount, 0) * 100) / 100));
   }
 
   const rowStyle: React.CSSProperties = { display: "flex", gap: 10, alignItems: "flex-end" };
@@ -144,15 +145,20 @@ export default function PaymentAuthorizationForm({
 
       {invoices.length > 0 && !isAdvance && (
         <div className="field">
-          <label>Invoice this payment refers to (optional — fills in beneficiary and amount)</label>
-          <select name="invoice_id" value={invoiceId} onChange={(e) => onInvoice(e.target.value)}>
-            <option value="">— none —</option>
-            {invoices.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.label}
-              </option>
-            ))}
-          </select>
+          <label>Invoices this payment refers to (optional — tick one or more: beneficiary and total are filled in)</label>
+          {invoices.map((i) => (
+            <label key={i.id} style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 400, margin: "3px 0" }}>
+              <input
+                type="checkbox"
+                name="invoice_ids"
+                value={i.id}
+                checked={invoiceIds.includes(i.id)}
+                onChange={() => toggleInvoice(i.id)}
+                style={{ width: "auto" }}
+              />
+              {i.label}
+            </label>
+          ))}
         </div>
       )}
 

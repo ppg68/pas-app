@@ -563,6 +563,24 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_authorization_invoices: {
+        Row: {
+          added_at: string
+          invoice_id: string
+          payment_authorization_id: string
+        }
+        Insert: {
+          added_at?: string
+          invoice_id: string
+          payment_authorization_id: string
+        }
+        Update: {
+          added_at?: string
+          invoice_id?: string
+          payment_authorization_id?: string
+        }
+        Relationships: []
+      }
       payment_authorizations: {
         Row: {
           advance_invoice_linked_at: string | null
@@ -1032,6 +1050,10 @@ export type Database = {
       add_increment: {
         Args: { req_id: string; amount: number; reason: string }
         Returns: Json
+      }
+      add_pa_invoice: {
+        Args: { pa_id: string; inv_id: string }
+        Returns: undefined
       }
       link_advance_invoice: {
         Args: { pa_id: string; inv_id: string }

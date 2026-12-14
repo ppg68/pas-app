@@ -69,6 +69,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         .order("signed_at")
     : { data: [] as { payment_authorization_id: string; signer_role: string; signed_by: string; signed_at: string }[] };
 
+  const { data: paExtraInvoices } = paIds.length
+    ? await supabase
+        .from("payment_authorization_invoices")
+        .select("payment_authorization_id, invoice_id")
+        .in("payment_authorization_id", paIds)
+        .order("added_at")
+    : { data: [] as { payment_authorization_id: string; invoice_id: string }[] };
+
   // names of everybody mentioned
   const ids = new Set<string>();
   [r.initiated_by, r.rejected_by].forEach((v) => v && ids.add(v));
@@ -200,13 +208,19 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   (payAuths ?? []).forEach((a, i) => {
     const sigs = (paSigs ?? []).filter((x) => x.payment_authorization_id === a.id);
     const signedRoles = sigs.map((x) => x.signer_role as Role);
-    const inv = (invoices ?? []).find((x) => x.id === a.invoice_id);
+    const invText = [
+      a.invoice_id,
+      ...(paExtraInvoices ?? []).filter((x) => x.payment_authorization_id === a.id).map((x) => x.invoice_id),
+    ]
+      .map((invId) => (invoices ?? []).find((x) => x.id === invId))
+      .flatMap((x) => (x ? [`${x.supplier ?? "—"}${x.protocol ? ` - ${x.protocol}` : ""}`] : []))
+      .join("; ");
     sections.push({
       title: `Payment authorization ${i + 1}`,
       rows: [
         ["Date", when(a.created_at).slice(0, 10)],
         ["Description", a.description],
-        ["Invoice", inv ? `${inv.supplier ?? "—"}${inv.protocol ? ` - ${inv.protocol}` : ""}` : "—"],
+        ["Invoice", invText || "—"],
         ["Beneficiary", a.beneficiary],
         ["IBAN / payment details", a.payment_details ?? "—"],
         [
