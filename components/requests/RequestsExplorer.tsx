@@ -249,11 +249,11 @@ This permanently removes the request together with its offers, signatures, docum
   const descLeft = protLeft + W_PROT;
 
   async function exportExcel() {
-    if (requests.length === 0) return;
+    if (filteredRequests.length === 0) return;
     setExporting(true);
     try {
       const XLSX = await import("xlsx");
-      const rows = requests.map((r) => {
+      const rows = filteredRequests.map((r) => {
         const c = procConfigFor(r.proc_code);
         return {
           "IR Code": r.code,
@@ -314,7 +314,7 @@ This permanently removes the request together with its offers, signatures, docum
             </button>
           )}
         </div>
-        <button type="button" className="export" onClick={exportExcel} disabled={requests.length === 0 || exporting}>
+        <button type="button" className="export" onClick={exportExcel} disabled={filteredRequests.length === 0 || exporting}>
           {exporting ? "Exporting…" : "Export Excel"}
         </button>
       </div>
