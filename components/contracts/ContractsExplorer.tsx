@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import ColumnFilter from "@/components/ColumnFilter";
 import MoneyInput from "@/components/MoneyInput";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -97,6 +98,23 @@ function cellValue(row: ContractListRow, key: string): any {
   return (row as unknown as Record<string, unknown>)[key];
 }
 
+/** What a column shows for a row: the text listed and matched by its autofilter, and how to order it. */
+function filterCell(c: ContractListRow, col: Col): { text: string; order: string | number } {
+  const money = (n: number) => ({ text: formatMoney(n), order: n });
+  if (col.key === "amount") return { text: `${c.currency} ${formatMoney(c.amount)}`, order: c.amount };
+  if (col.key === "paid") return money(c.paid);
+  if (col.key === "balance") return money(c.amount - c.paid);
+  const value = cellValue(c, col.key);
+  if (col.type === "date" || col.key === "project_deadline") {
+    return value ? { text: formatDateIT(value as string), order: value as string } : { text: "", order: "" };
+  }
+  let text: string;
+  if (col.type === "checkbox") text = value ? "Yes" : c.compliance_na?.includes(col.key) ? "n/a" : "No";
+  else if (col.key === "status") text = CONTRACT_STATUS_LABEL[c.status];
+  else text = String(value ?? "");
+  return { text, order: text };
+}
+
 /** Why a contract is flagged (null = no alert). Same rules that colour the row. */
 function alertReason(c: ContractListRow): string | null {
   const d = daysUntil(c.end_date);
@@ -149,6 +167,7 @@ export default function ContractsExplorer({
   const [sortDir, setSortDir] = useState<SortDir>("asc");
   const [statusFilter, setStatusFilter] = useState<"all" | ContractStatus>("in_corso");
   const [alertsOnly, setAlertsOnly] = useState(false);
+  const [columnFilters, setColumnFilters] = useState<Record<string, Set<string>>>({});
   const [exporting, setExporting] = useState(false);
 
   function toggleSort(col: SortBy) {
@@ -183,7 +202,8 @@ export default function ContractsExplorer({
     void updateContractField(id, key, String(checked));
   }
 
-  const filtered = useMemo(() => {
+  // rows left by the search box and the toolbar, before the column autofilters
+  const searched = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     let list = rows.filter((c) => statusFilter === "all" || c.status === statusFilter);
     if (alertsOnly) list = list.filter((c) => alertReason(c) !== null);
@@ -219,17 +239,45 @@ export default function ContractsExplorer({
     return list;
   }, [rows, searchQuery, sortBy, sortDir, statusFilter, alertsOnly]);
 
+  const matchesColumns = (c: ContractListRow, except?: string) =>
+    COLUMNS.every(
+      (col) => col.key === except || !columnFilters[col.key] || columnFilters[col.key].has(filterCell(c, col).text)
+    );
+
+  const filtered = searched.filter((c) => matchesColumns(c));
+  const hasColumnFilters = Object.keys(columnFilters).length > 0;
+
+  /** Values offered by a column's autofilter: those left by all the other filters, as in Excel. */
+  function columnValues(col: Col): string[] {
+    const cells = searched.filter((c) => matchesColumns(c, col.key)).map((c) => filterCell(c, col));
+    cells.sort((a, b) =>
+      typeof a.order === "number" && typeof b.order === "number"
+        ? a.order - b.order
+        : String(a.order).localeCompare(String(b.order), undefined, { numeric: true })
+    );
+    return [...new Set(cells.map((c) => c.text))];
+  }
+
+  function setColumnFilter(key: string, next: Set<string> | null) {
+    setColumnFilters((prev) => {
+      const copy = { ...prev };
+      if (next) copy[key] = next;
+      else delete copy[key];
+      return copy;
+    });
+  }
+
   const alertCount = useMemo(
     () => rows.filter((c) => (statusFilter === "all" || c.status === statusFilter) && alertReason(c) !== null).length,
     [rows, statusFilter]
   );
 
   async function exportExcel() {
-    if (rows.length === 0) return;
+    if (filtered.length === 0) return;
     setExporting(true);
     try {
       const XLSX = await import("xlsx");
-      const exportRows = rows.map((c) => ({
+      const exportRows = filtered.map((c) => ({
         ID: c.legacy_id || "",
         Subject: c.subject,
         Status: CONTRACT_STATUS_LABEL[c.status],
@@ -424,11 +472,16 @@ export default function ContractsExplorer({
         }}
       >
         <div style={{ fontSize: 13, color: "var(--ink-soft)" }}>
-          {searchQuery
+          {searchQuery || hasColumnFilters
             ? `Contracts (${filtered.length} of ${rows.length})`
             : `Contracts (${filtered.length})`}
+          {hasColumnFilters && (
+            <button type="button" className="col-filter-reset" onClick={() => setColumnFilters({})}>
+              Clear column filters
+            </button>
+          )}
         </div>
-        <button type="button" className="export" onClick={exportExcel} disabled={rows.length === 0 || exporting}>
+        <button type="button" className="export" onClick={exportExcel} disabled={filtered.length === 0 || exporting}>
           {exporting ? "Exporting…" : "Export Excel"}
         </button>
       </div>
@@ -505,7 +558,7 @@ export default function ContractsExplorer({
         </p>
       )}
 
-      {filtered.length > 0 && (
+      {rows.length > 0 && (
         <div
           ref={scrollRef}
           tabIndex={0}
@@ -544,6 +597,12 @@ export default function ContractsExplorer({
                   >
                     {col.label}
                     {col.sort ? sortArrow(col.sort) : ""}
+                    <ColumnFilter
+                      label={col.label}
+                      values={() => columnValues(col)}
+                      selected={columnFilters[col.key] ?? null}
+                      onChange={(next) => setColumnFilter(col.key, next)}
+                    />
                   </th>
                 ))}
               </tr>
