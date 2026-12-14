@@ -167,6 +167,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   }
 
   const checked = new Map((docs ?? []).map((d) => [d.doc_key, d.checked]));
+  // an uploaded file counts as present even if its tick was not recorded
+  const { data: files } = await supabase.from("request_files").select("doc_key").eq("request_id", id);
+  (files ?? []).forEach((f) => checked.set(f.doc_key, true));
   sections.push({
     title: "Documents",
     rows: [...DOCS_BY_PROC[r.proc_code as keyof typeof DOCS_BY_PROC], ...(r.derogation ? ["AA"] : [])].map((k) => [
