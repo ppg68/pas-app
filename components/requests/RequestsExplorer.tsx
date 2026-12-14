@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { deleteRequest } from "@/lib/domain/workflow";
 import { formatDateIT, formatMoney } from "@/lib/domain/contracts";
+import ColumnFilter from "./ColumnFilter";
 import {
   procConfigFor,
   STAGE_LABELS,
@@ -92,20 +93,47 @@ const SORTERS: Record<SortKey, (a: RequestRow, b: RequestRow) => number> = {
   initiator: (a, b) => a.initiatedByName.localeCompare(b.initiatedByName),
 };
 
-const HEADERS: { key: SortKey | null; label: string; align?: "right" }[] = [
+type ColumnId = SortKey | "budget" | "cup" | "derog";
+
+/** The text each column shows, which is what its autofilter lists and matches. */
+const CELL_TEXT: Record<ColumnId, (r: RequestRow) => string> = {
+  code: (r) => irNumber(r) || r.code,
+  protocol: (r) => r.protocol || "",
+  description: (r) => r.description || "",
+  created: (r) => formatDateIT(r.created_at.slice(0, 10)),
+  project: (r) => r.project_code || "",
+  budget: (r) => r.budget_line || "",
+  procedure: (r) => procConfigFor(r.proc_code).label,
+  supplier: (r) => r.winnerSupplier || "",
+  amount: (r) => `${formatMoney(r.estimated_price)} ${r.currency}`,
+  stage: stageText,
+  initiator: (r) => r.initiatedByName || "",
+  cup: (r) => r.cup_code || "",
+  derog: (r) => (r.derogation ? "Yes" : "No"),
+};
+
+type ColumnFilters = Partial<Record<ColumnId, Set<string>>>;
+
+function matchesFilters(r: RequestRow, filters: ColumnFilters, except?: ColumnId): boolean {
+  return (Object.keys(filters) as ColumnId[]).every(
+    (id) => id === except || filters[id]!.has(CELL_TEXT[id](r))
+  );
+}
+
+const HEADERS: { key: SortKey | null; filter?: ColumnId; label: string; align?: "right" }[] = [
   { key: "code", label: "IR" },
   { key: "protocol", label: "Protocol" },
   { key: "description", label: "Description" },
   { key: "created", label: "Date" },
   { key: "project", label: "Project" },
-  { key: null, label: "Budget line" },
+  { key: null, filter: "budget", label: "Budget line" },
   { key: "procedure", label: "Procedure" },
   { key: "supplier", label: "Supplier" },
   { key: "amount", label: "Amount", align: "right" },
   { key: "stage", label: "Stage" },
   { key: "initiator", label: "Initiated by" },
-  { key: null, label: "CUP\\AID" },
-  { key: null, label: "Derog." },
+  { key: null, filter: "cup", label: "CUP\\AID" },
+  { key: null, filter: "derog", label: "Derog." },
 ];
 
 // Frozen columns (stay in view while scrolling to the right): link, [delete], IR, Protocol, Description.
@@ -132,6 +160,7 @@ export default function RequestsExplorer({
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [stageFilter, setStageFilter] = useState<Stage | "awaiting_archive" | "archived" | "all">("all");
   const [awaitingOnly, setAwaitingOnly] = useState(false);
+  const [columnFilters, setColumnFilters] = useState<ColumnFilters>({});
   const [exporting, setExporting] = useState(false);
 
   async function handleDelete(r: RequestRow) {
@@ -157,7 +186,8 @@ This permanently removes the request together with its offers, signatures, docum
     }
   }
 
-  const filteredRequests = useMemo(() => {
+  // rows left by the search box and the toolbar, before the column autofilters
+  const searchedRequests = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     let list = requests.filter(
       (r) =>
@@ -183,9 +213,36 @@ This permanently removes the request together with its offers, signatures, docum
         ].some((v) => (v || "").toLowerCase().includes(q))
       );
     }
+    return list;
+  }, [requests, searchQuery, stageFilter, awaitingOnly]);
+
+  const filteredRequests = useMemo(() => {
     const dir = sortDir === "asc" ? 1 : -1;
-    return [...list].sort((a, b) => dir * SORTERS[sortKey](a, b));
-  }, [requests, searchQuery, stageFilter, awaitingOnly, sortKey, sortDir]);
+    return searchedRequests
+      .filter((r) => matchesFilters(r, columnFilters))
+      .sort((a, b) => dir * SORTERS[sortKey](a, b));
+  }, [searchedRequests, columnFilters, sortKey, sortDir]);
+
+  /** Values offered by a column's autofilter: those left by all the other filters, as in Excel. */
+  function columnValues(id: ColumnId): string[] {
+    const rows = searchedRequests.filter((r) => matchesFilters(r, columnFilters, id));
+    const sorter = id === "budget" || id === "cup" || id === "derog" ? null : SORTERS[id];
+    if (sorter) rows.sort(sorter);
+    const values = [...new Set(rows.map(CELL_TEXT[id]))];
+    if (!sorter) values.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    return values;
+  }
+
+  function setColumnFilter(id: ColumnId, next: Set<string> | null) {
+    setColumnFilters((prev) => {
+      const copy = { ...prev };
+      if (next) copy[id] = next;
+      else delete copy[id];
+      return copy;
+    });
+  }
+
+  const hasColumnFilters = Object.keys(columnFilters).length > 0;
 
   const irLeft = W_LINK + (canDelete ? W_DELETE : 0);
   const protLeft = irLeft + W_IR;
@@ -251,6 +308,11 @@ This permanently removes the request together with its offers, signatures, docum
           {filteredRequests.length === requests.length
             ? `Requests (${requests.length})`
             : `Requests (${filteredRequests.length} of ${requests.length})`}
+          {hasColumnFilters && (
+            <button type="button" className="col-filter-reset" onClick={() => setColumnFilters({})}>
+              Clear column filters
+            </button>
+          )}
         </div>
         <button type="button" className="export" onClick={exportExcel} disabled={requests.length === 0 || exporting}>
           {exporting ? "Exporting…" : "Export Excel"}
@@ -285,10 +347,10 @@ This permanently removes the request together with its offers, signatures, docum
       {requests.length === 0 && <p className="empty">No requests yet.</p>}
 
       {requests.length > 0 && filteredRequests.length === 0 && (
-        <p className="empty">No requests match the search.</p>
+        <p className="empty">No requests match the filters.</p>
       )}
 
-      {filteredRequests.length > 0 && (
+      {requests.length > 0 && (
         <div className="table-wrap fit-screen">
           <table style={{ width: "max-content" }}>
             <thead>
@@ -313,6 +375,12 @@ This permanently removes the request together with its offers, signatures, docum
                   >
                     {h.label}
                     {arrow(h.key)}
+                    <ColumnFilter
+                      label={h.label}
+                      values={() => columnValues((h.filter ?? h.key)!)}
+                      selected={columnFilters[(h.filter ?? h.key)!] ?? null}
+                      onChange={(next) => setColumnFilter((h.filter ?? h.key)!, next)}
+                    />
                   </th>
                 ))}
               </tr>
