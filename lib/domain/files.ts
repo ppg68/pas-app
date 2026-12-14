@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { sendEmail, escapeHtml } from "@/lib/notify";
+import { closersFor } from "@/lib/domain/closers";
 
 const BUCKET = "pas-request-files";
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -84,7 +85,10 @@ export async function registerFile(input: {
       checked_at: new Date().toISOString(),
     });
   }
-  if (input.docKey === "10") await notifyPaymentMade(supabase, input.requestId, user.id, protocol);
+  if (input.docKey === "10") {
+    await notifyPaymentMade(supabase, input.requestId, user.id, protocol);
+    await notifyProcedureToClose(supabase, input.requestId, user.id);
+  }
   revalidatePath(`/requests/${input.requestId}`);
   return { ok: true };
 }
@@ -126,6 +130,59 @@ async function notifyPaymentMade(
 <p><b>${escapeHtml(req.code)}</b><br>${escapeHtml(req.description)}</p>
 ${link ? `<p><a href="${link}">Open the request in PAS</a></p>` : ""}`,
     });
+  } catch {
+    // notification is best effort
+  }
+}
+
+/**
+ * First proof of payment uploaded on an IR: CAR / RAC learn that the procedure is to be closed for archiving.
+ * One email per IR, not to whoever uploaded the proof. Best effort.
+ */
+async function notifyProcedureToClose(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  requestId: string,
+  uploaderId: string
+) {
+  try {
+    const { count } = await supabase
+      .from("request_files")
+      .select("id", { count: "exact", head: true })
+      .eq("request_id", requestId)
+      .eq("doc_key", "10");
+    if ((count ?? 0) !== 1) return;
+    const { data: req } = await supabase
+      .from("requests")
+      .select("code, description, stage, archive_requested_at")
+      .eq("id", requestId)
+      .maybeSingle();
+    if (!req || req.archive_requested_at) return;
+    const [{ data: designated }, { data: roles }] = await Promise.all([
+      supabase.from("request_approvers").select("user_id, signer_role").eq("request_id", requestId),
+      supabase.from("user_roles").select("user_id, role").in("role", ["CAR", "RAC"]),
+    ]);
+    const targets = closersFor(designated ?? [], roles ?? [], uploaderId);
+    if (targets.length === 0) return;
+    const { data: people } = await supabase.from("profiles").select("full_name, email").in("id", targets);
+    const h = await headers();
+    const host = h.get("x-forwarded-host") ?? h.get("host");
+    const proto = h.get("x-forwarded-proto") ?? "https";
+    const link = host ? `${proto}://${host}/requests/${requestId}` : "";
+    const next =
+      req.stage === "completed"
+        ? "Check the files and their protocols, then press Close procedure and archive."
+        : "Not all payments are authorized yet: once they are, check the files and press Close procedure and archive.";
+    for (const p of people ?? []) {
+      if (!p.email) continue;
+      await sendEmail({
+        to: p.email,
+        subject: `IR ${req.code}: procedure to close`,
+        html: `<p>Hello ${escapeHtml(p.full_name)},</p>
+<p>The proof of payment has been uploaded. ${next}</p>
+<p><b>${escapeHtml(req.code)}</b><br>${escapeHtml(req.description)}</p>
+${link ? `<p><a href="${link}">Open the request in PAS</a></p>` : ""}`,
+      });
+    }
   } catch {
     // notification is best effort
   }
