@@ -66,6 +66,42 @@ const STEPS: Step[] = [
   },
 ];
 
+/** Guide of the payment-only requests (no IR). */
+const PAYMENT_STEPS: Step[] = [
+  {
+    title: "Quando usarla",
+    who: "Chi apre la richiesta: Budget Holder o PM",
+    text: [
+      "Per le spese che non richiedono una IR ma chiedono l'autorizzazione al pagamento: utenze, assicurazioni, abbonamenti annuali, voli e biglietti già decisi. Non c'è un fornitore da scegliere.",
+      "Per gli acquisti in cui si confrontano fornitori usa una richiesta normale (IR). I viaggi con lettera di incarico e nota spese restano nel modulo Trasferte.",
+    ],
+  },
+  {
+    title: "Compilare la richiesta",
+    who: "Chi apre la richiesta",
+    text: [
+      "Scegli la categoria, il progetto (o costo di coordinamento), la linea di budget, il fornitore, la descrizione e l'importo. La richiesta prende un numero tipo 1/PAY-IT e nasce già nella fase di pagamento.",
+      "Indica chi autorizza il pagamento: CAR o RAC per ogni importo (solo RAC per i costi di coordinamento); sopra 200 euro anche il PM, che firma per primo, e le due persone devono essere diverse. Non puoi essere approvatore di una tua richiesta.",
+    ],
+  },
+  {
+    title: "Autorizzazione al pagamento",
+    who: "Chi ha aperto la richiesta; approvano CAR o RAC (e PM)",
+    text: [
+      "Dalla scheda della richiesta compili l'autorizzazione (modulo PR04.AA05): beneficiario, importo, modalità di pagamento. Gli approvatori ricevono l'email.",
+      "Se la fattura non c'è ancora, spunta «Advance payment» e carica prima il preventivo o la conferma d'ordine nella cartella 03 Quotations received: la fattura va collegata entro 30 giorni.",
+      "Quando tutte le firme sono date la richiesta si chiude da sola.",
+    ],
+  },
+  {
+    title: "Fattura, prova di pagamento e archiviazione",
+    who: "Amministrazione (CAR, RAC o Contracts)",
+    text: [
+      "Carica la fattura (07) e la prova di pagamento (10), poi premi «Close procedure and archive»: i file vengono spostati sul server entro pochi minuti.",
+    ],
+  },
+];
+
 /** Which step a request is in, from its stage (null: not shown). */
 export function stepForStage(stage: string): number | null {
   switch (stage) {
@@ -88,9 +124,15 @@ export function stepForStage(stage: string): number | null {
 }
 
 /** "?" button that opens the step-by-step guide of the procedure, in Italian. */
-export default function ProcedureGuide({ currentStage }: { currentStage?: string }) {
+export default function ProcedureGuide({ currentStage, paymentOnly = false }: { currentStage?: string; paymentOnly?: boolean }) {
   const [open, setOpen] = useState(false);
-  const current = currentStage ? stepForStage(currentStage) : null;
+  const steps = paymentOnly ? PAYMENT_STEPS : STEPS;
+  // payment-only: the request starts at step 2 (compile) and goes to payment (3) and closing (4)
+  const current = currentStage
+    ? paymentOnly
+      ? ({ request: 1, payment: 2, completed: 3 } as Record<string, number>)[currentStage] ?? null
+      : stepForStage(currentStage)
+    : null;
 
   return (
     <>
@@ -143,13 +185,13 @@ export default function ProcedureGuide({ currentStage }: { currentStage?: string
             style={{ background: "#fff", borderRadius: 10, width: "min(720px, 100%)", maxHeight: "90vh", display: "flex", flexDirection: "column", overflow: "hidden" }}
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 16px", borderBottom: "1px solid var(--line)" }}>
-              <b style={{ fontSize: 15 }}>Come funziona la procedura</b>
+              <b style={{ fontSize: 15 }}>{paymentOnly ? "Come funziona la richiesta «Solo pagamento»" : "Come funziona la procedura"}</b>
               <button type="button" className="primary" onClick={() => setOpen(false)}>
                 Chiudi
               </button>
             </div>
             <div style={{ overflow: "auto", padding: "8px 16px 16px" }}>
-              {STEPS.map((s, i) => (
+              {steps.map((s, i) => (
                 <div
                   key={s.title}
                   style={{

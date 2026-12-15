@@ -63,7 +63,7 @@ export default async function NewRequestPage({
     <div style={{ maxWidth: 640 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
         <h1 style={{ margin: 0 }}>{paymentOnly ? "New payment request" : "New request"}</h1>
-        {!paymentOnly && <ProcedureGuide currentStage="request" />}
+        <ProcedureGuide currentStage="request" paymentOnly={paymentOnly} />
       </div>
       <div style={{ display: "flex", gap: 8, marginBottom: 16, fontSize: 13 }}>
         <Link href="/requests/new" style={{ padding: "4px 12px", border: "1px solid var(--line)", borderRadius: 999, fontWeight: paymentOnly ? 400 : 600 }}>

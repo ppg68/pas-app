@@ -371,7 +371,7 @@ export default async function RequestDetailPage({
       <div style={{ marginBottom: 20 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
           <h1 style={{ fontSize: 18, fontWeight: 500, margin: 0 }}>{request.code}</h1>
-          <ProcedureGuide currentStage={request.stage} />
+          <ProcedureGuide currentStage={request.stage} paymentOnly={!!request.payment_only} />
         </div>
         <div style={{ fontSize: 13, color: "var(--ink-soft)" }}>
           {request.description} · {request.payment_only ? `Payment only${request.pay_category ? ` — ${PAYMENT_ONLY_CATEGORIES[request.pay_category] ?? request.pay_category}` : ""}` : config.label} · {request.estimated_price} {request.currency}
