@@ -7,11 +7,18 @@ import { formatDateIT, formatMoney } from "@/lib/domain/contracts";
 import ColumnFilter from "@/components/ColumnFilter";
 import {
   procConfigFor,
+  PAYMENT_ONLY_CATEGORIES,
   STAGE_LABELS,
   STAGE_TITLES,
   type ProcCode,
   type Stage,
 } from "@/lib/domain/procedures";
+
+function procLabel(r: { proc_code: ProcCode; payment_only?: boolean | null; pay_category?: string | null }): string {
+  return r.payment_only
+    ? `Payment only${r.pay_category ? ` — ${PAYMENT_ONLY_CATEGORIES[r.pay_category] ?? r.pay_category}` : ""}`
+    : procConfigFor(r.proc_code).label;
+}
 
 export type RequestRow = {
   id: string;
@@ -23,6 +30,8 @@ export type RequestRow = {
   estimated_price: number;
   currency: string;
   proc_code: ProcCode;
+  payment_only?: boolean | null;
+  pay_category?: string | null;
   derogation: boolean;
   derogation_reason: string | null;
   coordination_cost: boolean;
@@ -103,7 +112,7 @@ const CELL_TEXT: Record<ColumnId, (r: RequestRow) => string> = {
   created: (r) => formatDateIT(r.created_at.slice(0, 10)),
   project: (r) => r.project_code || "",
   budget: (r) => r.budget_line || "",
-  procedure: (r) => procConfigFor(r.proc_code).label,
+  procedure: (r) => procLabel(r),
   supplier: (r) => r.winnerSupplier || "",
   amount: (r) => `${formatMoney(r.estimated_price)} ${r.currency}`,
   stage: stageText,
@@ -254,7 +263,7 @@ This permanently removes the request together with its offers, signatures, docum
     try {
       const XLSX = await import("xlsx");
       const rows = filteredRequests.map((r) => {
-        const c = procConfigFor(r.proc_code);
+        const c = { label: procLabel(r) };
         return {
           "IR Code": r.code,
           Protocol: r.protocol,
@@ -431,7 +440,7 @@ This permanently removes the request together with its offers, signatures, docum
                   <td style={{ whiteSpace: "nowrap" }}>{formatDateIT(r.created_at.slice(0, 10))}</td>
                   <td style={{ whiteSpace: "nowrap" }}>{r.project_code}</td>
                   <td style={{ whiteSpace: "nowrap" }}>{r.budget_line}</td>
-                  <td style={{ whiteSpace: "nowrap" }}>{procConfigFor(r.proc_code).label}</td>
+                  <td style={{ whiteSpace: "nowrap" }}>{procLabel(r)}</td>
                   <td
                     style={{
                       whiteSpace: "nowrap",

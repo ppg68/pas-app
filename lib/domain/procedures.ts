@@ -191,6 +191,23 @@ export function paymentSlots(req: {
   return [...(req.pmRequired ? [slotOf(["PM"])] : []), ...adminSlots(req)];
 }
 
+/**
+ * Payment-only requests (no IR): recurring or already-decided expenses. Same signatures as any other payment:
+ * administration (CAR or RAC; coordination costs RAC) and, above the direct-purchase limit, the PM too.
+ * Stored with procedure DIR (payment_slots() in the database then gives CAR/RAC).
+ */
+export const PAYMENT_ONLY_CATEGORIES: Record<string, string> = {
+  utilities: "Utilities",
+  insurance: "Insurance",
+  travel: "Flights / travel tickets",
+  subscription: "Annual subscription",
+  other: "Other",
+};
+
+export function paymentOnlyPmRequired(amount: number | string, coordinationCost: boolean, creatorIsPm: boolean): boolean {
+  return pmSigns(computeProcedure(amount), coordinationCost, creatorIsPm);
+}
+
 export function slotLabel(slot: SignSlot): string {
   return slot.roles.length === 1 ? ROLE_LABEL[slot.roles[0]] : "Administration (CAR or RAC)";
 }

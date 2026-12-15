@@ -1,18 +1,21 @@
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import type { Role } from "@/lib/domain/procedures";
 import { fetchProjectCups } from "@/lib/domain/projectCups";
 import { fetchProjectPms } from "@/lib/domain/projectPm";
 import ProcedureGuide from "@/components/requests/ProcedureGuide";
 import NewRequestForm, { type Candidate } from "@/components/requests/NewRequestForm";
+import NewPaymentForm from "@/components/requests/NewPaymentForm";
 
 const APPROVER_ROLES: Role[] = ["PM", "CAR", "RAC"];
 
 export default async function NewRequestPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; type?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, type } = await searchParams;
+  const paymentOnly = type === "payment";
 
   const supabase = await createClient();
   const {
@@ -59,13 +62,25 @@ export default async function NewRequestPage({
   return (
     <div style={{ maxWidth: 640 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 16 }}>
-        <h1 style={{ margin: 0 }}>New request</h1>
-        <ProcedureGuide currentStage="request" />
+        <h1 style={{ margin: 0 }}>{paymentOnly ? "New payment request" : "New request"}</h1>
+        {!paymentOnly && <ProcedureGuide currentStage="request" />}
+      </div>
+      <div style={{ display: "flex", gap: 8, marginBottom: 16, fontSize: 13 }}>
+        <Link href="/requests/new" style={{ padding: "4px 12px", border: "1px solid var(--line)", borderRadius: 999, fontWeight: paymentOnly ? 400 : 600 }}>
+          Purchase (IR)
+        </Link>
+        <Link href="/requests/new?type=payment" style={{ padding: "4px 12px", border: "1px solid var(--line)", borderRadius: 999, fontWeight: paymentOnly ? 600 : 400 }}>
+          Payment only (no IR)
+        </Link>
       </div>
 
       {error && <div className="banner error">{error}</div>}
 
-      <NewRequestForm candidates={candidates} assignments={assignments} projectCups={projectCups} creatorHasPmRole={creatorHasPmRole} />
+      {paymentOnly ? (
+        <NewPaymentForm candidates={candidates} assignments={assignments} projectCups={projectCups} creatorHasPmRole={creatorHasPmRole} />
+      ) : (
+        <NewRequestForm candidates={candidates} assignments={assignments} projectCups={projectCups} creatorHasPmRole={creatorHasPmRole} />
+      )}
     </div>
   );
 }

@@ -93,7 +93,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     : { data: [] as { id: string; full_name: string }[] };
   const name = (uid: string | null | undefined) => (profiles ?? []).find((p) => p.id === uid)?.full_name ?? "—";
 
-  const config = procConfigFor(r.proc_code);
+  const config = r.payment_only ? { ...procConfigFor(r.proc_code), label: "Payment only (no IR)" } : procConfigFor(r.proc_code);
   const cup = cupForProject(await fetchProjectCups(supabase), r.project_code) ?? r.cup_code;
   const winner = (offers ?? []).find((o) => o.id === r.winner_offer_id) ?? null;
 
@@ -141,7 +141,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     derogation: r.derogation,
     pmRequired: r.pm_required,
   });
-  sections.push({
+  if (!r.payment_only) sections.push({
     title: "IR approval",
     rows: slots.map((slot) => {
       const sig = irSigs.find((s) => slot.roles.includes(s.signer_role as Role));

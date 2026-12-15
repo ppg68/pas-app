@@ -47,6 +47,9 @@ export default function Sidebar({
             New request
           </Link>
         )}
+        {canCreateRequest && (
+          <Link href="/requests/new?type=payment">New payment request</Link>
+        )}
         <Link href="/advances" className={isActive("/advances") ? "active" : ""}>
           Advances
         </Link>

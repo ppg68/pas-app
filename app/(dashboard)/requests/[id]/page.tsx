@@ -17,6 +17,7 @@ import {
   FOLDER_NAMES,
   ROLE_LABEL,
   STAGE_TITLES,
+  PAYMENT_ONLY_CATEGORIES,
   type Role,
 } from "@/lib/domain/procedures";
 import {
@@ -266,7 +267,7 @@ export default async function RequestDetailPage({
           ir: request.code,
           project: request.project_code,
           budgetLine: request.budget_line,
-          procedure: config.label,
+          procedure: request.payment_only ? "Payment only (no IR)" : config.label,
         }}
         invoices={(requestInvoices ?? []).map((i) => ({
           id: i.id,
@@ -373,7 +374,7 @@ export default async function RequestDetailPage({
           <ProcedureGuide currentStage={request.stage} />
         </div>
         <div style={{ fontSize: 13, color: "var(--ink-soft)" }}>
-          {request.description} · {config.label} · {request.estimated_price} {request.currency}
+          {request.description} · {request.payment_only ? `Payment only${request.pay_category ? ` — ${PAYMENT_ONLY_CATEGORIES[request.pay_category] ?? request.pay_category}` : ""}` : config.label} · {request.estimated_price} {request.currency}
           {effectiveCup ? ` · CUP\\AID ${effectiveCup}` : ""}
         </div>
         <div
@@ -424,7 +425,7 @@ export default async function RequestDetailPage({
         >
           {(
             [
-              ["IR number", request.ir_number ?? request.legacy_ir_number ?? request.code],
+              [request.payment_only ? "Payment request number" : "IR number", request.ir_number ?? request.legacy_ir_number ?? request.code],
               [
                 "Compiled by",
                 requesterProfile
@@ -437,7 +438,8 @@ export default async function RequestDetailPage({
               ["Budget line", request.budget_line],
               ["Description", request.description],
               ["Estimated amount", `${money(request.estimated_price)} ${request.currency}`],
-              ["Procedure", config.label],
+              ["Procedure", request.payment_only ? "Payment only (no IR)" : config.label],
+              ...(request.payment_only ? ([["Category", PAYMENT_ONLY_CATEGORIES[request.pay_category ?? ""] ?? request.pay_category ?? "—"], ["Supplier / beneficiary", request.direct_supplier ?? "—"]] as [string, string][]) : []),
               ["Donor Procedure Type (if applicable)", request.donor_procedure || "—"],
               ["CUP\\AID", effectiveCup ?? "—"],
               [
@@ -448,7 +450,7 @@ export default async function RequestDetailPage({
               ["Coordination cost", request.coordination_cost ? "Yes (no linked project)" : "No"],
               ["Institutional activity", request.institutional_activity ? "Yes" : "No"],
               ["Occasional collaborator", request.occasional_collaborator ? "Yes" : "No"],
-              ...irSlotList.map(
+              ...(request.payment_only ? paySlotList : irSlotList).map(
                 (slot) =>
                   [
                     `Approver — ${slotLabel(slot)}`,
@@ -458,7 +460,7 @@ export default async function RequestDetailPage({
               ...(!request.pm_required && approverByRole.get("PM")
                 ? ([["PM (for information)", approverByRole.get("PM")!.name]] as [string, string][])
                 : []),
-              ...(!request.pm_required && !request.is_legacy && request.proc_code !== "DIR" && !request.coordination_cost
+              ...(!request.pm_required && !request.is_legacy && request.proc_code !== "DIR" && !request.payment_only && !request.coordination_cost
                 ? ([["PM signature", "not requested (the request was compiled by the PM)"]] as [string, string][])
                 : []),
             ] as [string, string][]
@@ -471,7 +473,8 @@ export default async function RequestDetailPage({
         </dl>
       </div>
 
-      {/* IR approval */}
+      {/* IR approval: not for payment-only requests */}
+      {!request.payment_only && (
       <div className="card">
         <h2 style={{ fontSize: 14, fontWeight: 500, marginBottom: 10 }}>IR approval</h2>
         {irSlotList.map((slot) => {
@@ -578,6 +581,7 @@ export default async function RequestDetailPage({
           </p>
         )}
       </div>
+      )}
 
       {/* Offers: shown inside the files card, right after 03 Quotations received, when that folder is listed */}
       {offersCardAlone && <div className="card">{offersBlock}</div>}

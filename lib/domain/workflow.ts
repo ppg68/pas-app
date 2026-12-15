@@ -10,6 +10,8 @@ import { ADVANCE_REASONS, ADVANCE_PROOF_DOC_KEYS, isAdvanceOverdue } from "@/lib
 import {
   isDerogation,
   procedureAllowed,
+  PAYMENT_ONLY_CATEGORIES,
+  paymentOnlyPmRequired,
   type ProcCode,
   procConfigFor,
   PROC_CONFIG,
@@ -216,6 +218,108 @@ export async function createRequest(formData: FormData) {
     estimatedPrice,
     currency,
   });
+
+  revalidatePath("/");
+  redirect(`/requests/${inserted.id}`);
+}
+
+/**
+ * Payment-only request ("Solo pagamento"): utilities, insurance, flights, annual subscriptions... No IR approval,
+ * no offers: the request is created directly in the payment stage and the Budget Holder prepares the payment
+ * authorization (PR04.AA05). Signatures: CAR or RAC (RAC for coordination costs) + the PM above 200 EUR, designated here.
+ */
+export async function createPaymentRequest(formData: FormData) {
+  const path = "/requests/new?type=payment";
+  const country = String(formData.get("country") || "").trim().toUpperCase();
+  const projectCode = String(formData.get("project_code") || "").trim();
+  const budgetLine = String(formData.get("budget_line") || "").trim();
+  const description = String(formData.get("description") || "").trim();
+  const supplier = String(formData.get("supplier") || "").trim();
+  const category = String(formData.get("category") || "").trim();
+  const amount = parseFloat(String(formData.get("estimated_price") || ""));
+  const currency = String(formData.get("currency") || "EUR").trim() || "EUR";
+  const coordinationCost = formData.get("coordination_cost") === "on";
+  const cupCode = String(formData.get("cup_code") || "").trim();
+
+  if (!country || !projectCode || (!budgetLine && !coordinationCost) || !description || !supplier || !Number.isFinite(amount) || amount <= 0) {
+    fail(path, "Fill in all required fields with a valid amount.");
+  }
+  if (!(category in PAYMENT_ONLY_CATEGORIES)) fail(path, "Choose the category of the expense.");
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) fail(path, "Session expired, please log in again.");
+
+  const { data: myRoles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
+  if (!(myRoles ?? []).some((r) => r.role === "BH")) {
+    fail(path, "Only someone with the Budget Holder role can create a request.");
+  }
+
+  const creatorIsPm = (myRoles ?? []).some((r) => r.role === "PM") && formData.get("compile_as") === "pm";
+  const pmRequired = paymentOnlyPmRequired(amount, coordinationCost, creatorIsPm);
+  // stored as a direct purchase: the payment signatures are the administration (CAR or RAC) + the PM when pmRequired
+  const required = paymentSlots({ procCode: "DIR", coordinationCost, pmRequired });
+  const pickedIds = required.map((slot) => ({ slot, userId: String(formData.get(`approver_${slot.id}`) || "").trim() }));
+  const missing = pickedIds.filter((p) => !p.userId).map((p) => slotLabel(p.slot));
+  if (missing.length > 0) fail(path, `Choose the approver for: ${missing.join(", ")}. The request cannot be created without them.`);
+  const selfPicked = pickedIds.filter((p) => p.userId === user.id).map((p) => slotLabel(p.slot));
+  if (selfPicked.length > 0) fail(path, `You cannot be your own approver (${selfPicked.join(", ")}): pick another person.`);
+
+  const { data: holders } = await supabase
+    .from("user_roles")
+    .select("user_id, role")
+    .in("user_id", pickedIds.map((p) => p.userId));
+  const picked = pickedIds.map((p) => ({
+    ...p,
+    role: p.slot.roles.find((r) => (holders ?? []).some((h) => h.user_id === p.userId && h.role === r)),
+  }));
+  const notHolding = picked.filter((p) => !p.role).map((p) => slotLabel(p.slot));
+  if (notHolding.length > 0) fail(path, `The person chosen does not hold the required role: ${notHolding.join(", ")}.`);
+  const designated = picked.map((p) => ({ role: p.role as Role, userId: p.userId }));
+  if (new Set(designated.map((d) => d.userId)).size !== designated.length) {
+    fail(path, "Each signature must be given by a different person: pick different approvers.");
+  }
+
+  // own numbering "1/PAY-IT", so the IR series stays clean
+  const { data: number, error: numberError } = await supabase.rpc("next_ir_number", { office: `PAY-${country}` });
+  if (numberError || !number) fail(path, numberError?.message ?? "Unable to generate the number.");
+  const token = number.replace("/", "-");
+  const shortDesc = description.replace(/\s+/g, " ");
+  const code = `${token}_P_PAY_${category}_${shortDesc}_${projectCode}`;
+
+  const { data: inserted, error: insertError } = await supabase
+    .from("requests")
+    .insert({
+      code,
+      ir_number: number,
+      country,
+      project_code: projectCode,
+      budget_line: budgetLine,
+      description,
+      estimated_price: amount,
+      currency,
+      proc_code: "DIR",
+      derogation: false,
+      coordination_cost: coordinationCost,
+      direct_supplier: supplier,
+      cup_code: cupForProject(await fetchProjectCups(supabase), projectCode) ?? (cupCode || null),
+      initiated_by: user.id,
+      pm_required: pmRequired,
+      payment_only: true,
+      pay_category: category,
+      stage: "payment",
+    })
+    .select("id")
+    .single();
+  if (insertError || !inserted) fail(path, insertError?.message ?? "Unable to create the request.");
+
+  await supabase.from("audit_log").insert({ request_id: inserted.id, user_id: user.id, action: "payment_request_created" });
+  // the approvers are stored now and emailed when the payment authorization is prepared (notifyPaymentAuthorizers)
+  await supabase
+    .from("request_approvers")
+    .insert(designated.map((d) => ({ request_id: inserted.id, signer_role: d.role, user_id: d.userId })));
 
   revalidatePath("/");
   redirect(`/requests/${inserted.id}`);
