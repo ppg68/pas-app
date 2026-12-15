@@ -1,5 +1,9 @@
+"use client";
+
+import { useActionState } from "react";
 import MoneyInput from "@/components/MoneyInput";
 import SubmitButton from "@/components/SubmitButton";
+import type { FormState } from "@/app/(dashboard)/contract-requests/actions";
 import { PROC_TYPES, type ContractRequestRow, type RequestKind } from "@/lib/domain/contractRequests";
 
 export interface Holder {
@@ -31,7 +35,7 @@ export default function SchedaForm({
   submitLabel,
 }: {
   kind: RequestKind;
-  action: (formData: FormData) => void | Promise<void>;
+  action: (prev: FormState, formData: FormData) => Promise<FormState>;
   defaults?: Partial<ContractRequestRow>;
   /** approver pickers, only when creating */
   pms?: Holder[];
@@ -40,13 +44,27 @@ export default function SchedaForm({
   racs?: Holder[];
   submitLabel: string;
 }) {
-  const d = defaults ?? {};
-  const x = d.data ?? {};
+  const [state, formAction] = useActionState(action, null);
+  // after a failed submit, show again what the user typed (not the original defaults)
+  const v = state?.values;
+  const on = (k: string) => v?.[k] === "on";
+  const base = defaults ?? {};
+  const d = (v
+    ? {
+        ...base,
+        ...Object.fromEntries(Object.entries(v)),
+        staff_like: on("staff_like"),
+        start_on_signature: on("start_on_signature"),
+        minors: on("minors"),
+      }
+    : base) as Partial<ContractRequestRow>;
+  const x = (v ? { ...(base.data ?? {}), ...v, tdr: on("tdr") } : (base.data ?? {})) as NonNullable<ContractRequestRow["data"]>;
   const company = kind === "company";
 
   return (
-    <form action={action} className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <form action={formAction} key={state ? JSON.stringify(state.values).length + state.error : "init"} className="card" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <Section title={company ? "Company / organisation" : "Individual"}>
+        {state?.error && <div className="banner error">{state.error}</div>}
         <div style={row}>
           <div className="field" style={col(2, 220)}>
             <label>{company ? "Legal name" : "Name and surname"} *</label>
@@ -82,11 +100,11 @@ export default function SchedaForm({
         </div>
         <div style={row}>
           <div className="field" style={col()}>
-            <label>Tax code (C.F.) — C.F. or P.IVA required</label>
+            <label>Tax code (C.F.) * — C.F. or P.IVA required (abroad: tax / ID number)</label>
             <input name="tax_code" defaultValue={d.tax_code ?? ""} />
           </div>
           <div className="field" style={col()}>
-            <label>VAT number (P.IVA)</label>
+            <label>VAT number (P.IVA) *</label>
             <input name="vat_number" defaultValue={d.vat_number ?? ""} />
           </div>
         </div>
@@ -352,7 +370,7 @@ export default function SchedaForm({
             {!requesterIsPm && (
             <div className="field" style={col()}>
               <label>PM / Programme Manager *</label>
-              <select name="approver_PM" required defaultValue="">
+              <select name="approver_PM" required defaultValue={v?.approver_PM ?? ""}>
                 <option value="" disabled>
                   Choose…
                 </option>
@@ -366,7 +384,7 @@ export default function SchedaForm({
             )}
             <div className="field" style={col()}>
               <label>RAC / CAR *</label>
-              <select name="approver_RAC" required defaultValue="">
+              <select name="approver_RAC" required defaultValue={v?.approver_RAC ?? ""}>
                 <option value="" disabled>
                   Choose…
                 </option>

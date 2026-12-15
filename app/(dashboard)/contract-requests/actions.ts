@@ -20,6 +20,15 @@ function fail(path: string, message: string): never {
   redirect(`${path}${path.includes("?") ? "&" : "?"}error=${encodeURIComponent(message)}`);
 }
 
+/** Returned to the form on a validation error: the message plus everything the user typed. */
+export type FormState = { error: string; values: Record<string, string> } | null;
+
+function draft(f: FormData): Record<string, string> {
+  const v: Record<string, string> = {};
+  for (const [k, val] of f.entries()) if (typeof val === "string" && !k.startsWith("$ACTION")) v[k] = val;
+  return v;
+}
+
 const str = (f: FormData, k: string) => String(f.get(k) || "").trim();
 const opt = (f: FormData, k: string) => str(f, k) || null;
 
@@ -109,28 +118,29 @@ function parseScheda(f: FormData, kind: RequestKind) {
   };
 }
 
-function validate(path: string, kind: RequestKind, p: ReturnType<typeof parseScheda>) {
+function validate(kind: RequestKind, p: ReturnType<typeof parseScheda>): string | null {
   const f = p.fields;
-  if (!f.party_name) fail(path, kind === "company" ? "Enter the name of the company or organisation." : "Enter the name and surname.");
-  if (!Number.isFinite(p.amount) || p.amount <= 0) fail(path, "Enter the contract amount.");
-  if (!f.activities) fail(path, "Describe the activities to be carried out.");
-  if (!f.end_date) fail(path, "Enter the end date.");
-  if (f.start_date && f.end_date && f.end_date < f.start_date) fail(path, "The end date is before the start date.");
-  if (!f.address) fail(path, kind === "company" ? "Enter the registered office of the company." : "Enter the residence.");
-  if (!f.tax_code && !f.vat_number) fail(path, "Enter the tax code (C.F.) or the VAT number (P.IVA): at least one is required.");
-  if (kind === "company" && !f.legal_rep) fail(path, "Enter the legal representative of the company.");
+  if (!f.party_name) return (kind === "company" ? "Enter the name of the company or organisation." : "Enter the name and surname.");
+  if (!Number.isFinite(p.amount) || p.amount <= 0) return ("Enter the contract amount.");
+  if (!f.activities) return ("Describe the activities to be carried out.");
+  if (!f.end_date) return ("Enter the end date.");
+  if (f.start_date && f.end_date && f.end_date < f.start_date) return ("The end date is before the start date.");
+  if (!f.address) return (kind === "company" ? "Enter the registered office of the company." : "Enter the residence.");
+  if (!f.tax_code && !f.vat_number) return ("Enter the tax code (C.F.) or the VAT number (P.IVA): at least one is required.");
+  if (kind === "company" && !f.legal_rep) return ("Enter the legal representative of the company.");
   if (kind === "company" ? !f.contact_person || !f.contact_email : !f.email) {
-    fail(path, kind === "company" ? "Enter the supplier contact person and email." : "Enter the supplier email.");
+    return kind === "company" ? "Enter the supplier contact person and email." : "Enter the supplier email.";
   }
   if (!f.ir_code && !f.staff_like) {
-    fail(path, "Enter the IR number. If there is no IR, tick \"No IR: consultancy similar to STAFF\" (the only exception).");
+    return "Enter the IR number. If there is no IR, tick \"No IR: consultancy similar to STAFF\" (the only exception).";
   }
-  if (!f.project_title) fail(path, "Enter the project title.");
-  if (!f.internal_code) fail(path, "Enter the internal code.");
-  if (!f.payment_terms) fail(path, "Enter the payment terms.");
+  if (!f.project_title) return ("Enter the project title.");
+  if (!f.internal_code) return ("Enter the internal code.");
+  if (!f.payment_terms) return ("Enter the payment terms.");
+  return null;
 }
 
-export async function createContractRequest(kind: RequestKind, formData: FormData) {
+export async function createContractRequest(kind: RequestKind, _prev: FormState, formData: FormData): Promise<FormState> {
   const path = `/contract-requests/new`;
   const back = `${path}?kind=${kind}`;
   const supabase = await createClient();
@@ -140,7 +150,9 @@ export async function createContractRequest(kind: RequestKind, formData: FormDat
   if (!user) fail(back, "Session expired, please log in again.");
 
   const parsed = parseScheda(formData, kind);
-  validate(back, kind, parsed);
+  const bad = (error: string): FormState => ({ error, values: draft(formData) });
+  const invalid = validate(kind, parsed);
+  if (invalid) return bad(invalid);
 
   const [pms, racs] = await Promise.all([holders(supabase, "PM"), racOrCar(supabase)]);
   // The requester is the PM of the project: filing the request is already the PM's sign-off,
@@ -149,14 +161,14 @@ export async function createContractRequest(kind: RequestKind, formData: FormDat
   const pmId = str(formData, "approver_PM");
   const racId = str(formData, "approver_RAC");
   if (!racId || (!requesterIsPm && !pmId)) {
-    fail(back, requesterIsPm ? "Choose the RAC or CAR who will approve." : "Choose the PM / Programme Manager and the RAC or CAR who will approve.");
+    return bad(requesterIsPm ? "Choose the RAC or CAR who will approve." : "Choose the PM / Programme Manager and the RAC or CAR who will approve.");
   }
-  if (pmId === user.id && !requesterIsPm) fail(back, "You cannot approve your own request.");
-  if (racId === user.id) fail(back, "You cannot approve your own request.");
+  if (pmId === user.id && !requesterIsPm) return bad("You cannot approve your own request.");
+  if (racId === user.id) return bad("You cannot approve your own request.");
 
   const pm = requesterIsPm ? null : pms.find((h) => h.id === pmId);
   const rac = racs.find((h) => h.id === racId);
-  if ((!requesterIsPm && !pm) || !rac) fail(back, "The chosen approver no longer holds the role. Choose again.");
+  if ((!requesterIsPm && !pm) || !rac) return bad("The chosen approver no longer holds the role. Choose again.");
 
   const { data: profile } = await supabase.from("profiles").select("full_name, email").eq("id", user.id).maybeSingle();
 
@@ -170,7 +182,7 @@ export async function createContractRequest(kind: RequestKind, formData: FormDat
     })
     .select("id, number")
     .single();
-  if (error || !inserted) fail(back, error?.message ?? "Could not save the request.");
+  if (error || !inserted) return bad(error?.message ?? "Could not save the request.");
 
   const approvalRows = [
     ...(pm ? [{ request_id: inserted.id, signer_role: "PM" as const, user_id: pm.id, user_name: pm.full_name }] : []),
@@ -179,7 +191,7 @@ export async function createContractRequest(kind: RequestKind, formData: FormDat
   const { error: apErr } = await supabase.from("contract_approvals").insert(approvalRows);
   if (apErr) {
     await supabase.from("contract_requests").delete().eq("id", inserted.id);
-    fail(back, apErr.message);
+    return bad(apErr.message);
   }
 
   await notifyApprovers(inserted.id, inserted.number, profile?.full_name ?? "A colleague", parsed.fields.party_name, pm ? [pm, rac!] : [rac!]);
@@ -209,19 +221,20 @@ ${link ? `<p><a href="${link}">Open the request in PAS</a></p>` : ""}`,
   });
 }
 
-export async function updateContractRequest(id: string, formData: FormData) {
+export async function updateContractRequest(id: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const path = `/contract-requests/${id}/edit`;
   const supabase = await createClient();
   const { data: row } = await supabase.from("contract_requests").select("kind").eq("id", id).maybeSingle();
   if (!row) fail("/contract-requests", "Request not found.");
   const kind = row.kind as RequestKind;
   const parsed = parseScheda(formData, kind);
-  validate(path, kind, parsed);
+  const invalid = validate(kind, parsed);
+  if (invalid) return { error: invalid, values: draft(formData) };
 
   const { kind: _kind, ...fields } = parsed.fields;
   void _kind;
   const { error } = await supabase.from("contract_requests").update(fields).eq("id", id);
-  if (error) fail(path, error.message);
+  if (error) return { error: error.message, values: draft(formData) };
   revalidatePath(`/contract-requests/${id}`);
   redirect(`/contract-requests/${id}`);
 }
