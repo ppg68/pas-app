@@ -5,6 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ROLE_LABEL, type Role } from "@/lib/domain/procedures";
 
+/** Small pill for sections still under development / being tested. */
+const Wip = () => (
+  <span className="wip-badge" title="Section in progress: still being tested, feedback welcome">
+    in progress
+  </span>
+);
+
 export default function Sidebar({
   fullName,
   roles,
@@ -48,7 +55,9 @@ export default function Sidebar({
           </Link>
         )}
         {canCreateRequest && (
-          <Link href="/requests/new?type=payment">New payment request</Link>
+          <Link href="/requests/new?type=payment">
+            New payment request <Wip />
+          </Link>
         )}
         <Link href="/advances" className={isActive("/advances") ? "active" : ""}>
           Advances
@@ -57,10 +66,10 @@ export default function Sidebar({
           Contract requests
         </Link>
         <Link href="/trips" className={isActive("/trips") ? "active" : ""}>
-          Trasferte
+          Trasferte <Wip />
         </Link>
         <Link href="/expenses" className={isActive("/expenses") ? "active" : ""}>
-          Expense reports
+          Expense reports <Wip />
         </Link>
         {canSeeContracts && (
           <Link href="/contracts" className={isActive("/contracts") ? "active" : ""}>
