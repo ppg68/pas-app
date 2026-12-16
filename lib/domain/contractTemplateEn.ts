@@ -289,7 +289,7 @@ export function buildContractBlocksEn(r: ContractRequestRow): ContractBlock[] {
     add("art12", "ARTICLE 12 – COMMUNICATIONS", [
       "12.1 The contractual communications provided for in this agreement shall be made in writing by email to the attention of the following contact persons, at the following offices:",
       "For ISTITUTO OIKOS E.T.S.",
-      "Attn. Legal Representative Giuseppe Guida – Administrative Office in 20134 Milan – Via Crescenzago 1 – email: segreteria.it@istituto-oikos.org; PEC: istituto-oikos@pec.it",
+      "Attn. Legal Representative Giuseppe Guida – Administrative Office in 20134 Milan – Via Crescenzago 1 – email: segreteria.it@istituto-oikos.org; PEC: istituto.oikos@pec.it",
       `For ${B}`,
       `Attn. ${B}${r.address ? ` – tax domicile in ${r.address}` : ""} – email: ${r.email || "____________"}${r.pec ? ` – PEC: ${r.pec}` : ""}`,
       "12.2 The Parties may change the above addresses by giving prior suitable notice, on pain of unenforceability, to the other Party, indicating the date from which the new address will take effect.",

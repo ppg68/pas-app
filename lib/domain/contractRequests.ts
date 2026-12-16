@@ -445,7 +445,7 @@ export function buildContractBlocks(r: ContractRequestRow): ContractBlock[] {
     add("art12", "ARTICOLO 12 – COMUNICAZIONI", [
       "12.1 Le comunicazioni contrattualistiche previste dal presente accordo saranno effettuate per iscritto via email all’attenzione dei seguenti referenti, presso le sedi:",
       "Per ISTITUTO OIKOS E.T.S.",
-      "Att.ne del Rappresentante Legale Giuseppe Guida – Sede Amministrativa in 20134 Milano – Via Crescenzago 1- email: segreteria.it@istituto-oikos.org; pec: istituto-oikos@pec.it",
+      "Att.ne del Rappresentante Legale Giuseppe Guida – Sede Amministrativa in 20134 Milano – Via Crescenzago 1- email: segreteria.it@istituto-oikos.org; pec: istituto.oikos@pec.it",
       `Per ${B}`,
       `Att.ne ${B}${r.address ? ` – domicilio fiscale in ${r.address}` : ""} – email: ${r.email || "____________"}${r.pec ? ` – PEC: ${r.pec}` : ""}`,
       "12.2 È fatta salva la facoltà delle Parti di modificare i suddetti indirizzi, dandone idonea preventiva comunicazione, a pena di inopponibilità, all’altra Parte, nella quale dovrà essere indicato il termine da cui il nuovo indirizzo diverrà efficace.",
