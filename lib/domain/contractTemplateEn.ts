@@ -1,6 +1,6 @@
 // English version of the contract template in contractRequests.ts (same blocks, same keys, same logic).
 // Keep the two files aligned: a change to the Italian wording must be mirrored here.
-import { OIKOS_POLICIES, type ContractBlock, type ContractRequestRow } from "@/lib/domain/contractRequests";
+import { OIKOS_POLICIES, workPlaceLine, type ContractBlock, type ContractRequestRow } from "@/lib/domain/contractRequests";
 
 const MONTHS_EN = [
   "January", "February", "March", "April", "May", "June",
@@ -178,7 +178,8 @@ export function buildContractBlocksEn(r: ContractRequestRow): ContractBlock[] {
       `ISTITUTO OIKOS E.T.S. entrusts ${B}, who accepts, to provide consultancy and carry out the following activities:`,
       bullets(r.activities),
       "",
-      r.work_place ? `The consultant will perform their duties at: ${r.work_place.trim()}, in the framework of the project:` : "The consultant will perform their duties in the framework of the project:",
+      "The Consultant will carry out their activity either at their own domicile, at the Principal’s office or in the project areas, as required for the performance of the planned activities, without any bond of subordination and without any hetero-organisation or hetero-direction by the Principal.",
+      workPlaceLine(r.work_place, "Place of work", "in the framework of the project:"),
       "",
       `${projectQuoted}${internal}`,
       ...(r.objective ? ["", `The final objective of the consultancy is: ${r.objective.trim()}`] : []),
@@ -252,7 +253,7 @@ export function buildContractBlocksEn(r: ContractRequestRow): ContractBlock[] {
     add("art8", "ARTICLE 8 – DURATION AND WITHDRAWAL", [
       `8.1 This Contract shall run ${startTxt} ${endTxt}.`,
       "8.2 The contract may be terminated by mutual consent of the contracting parties, for just cause or for reasons of force majeure. In the case of services performed abroad in which, in the host country, police operations, military operations, political activities or natural disasters arise that require the immediate repatriation of the service provider for their own safety, the principal shall have the right to withdraw from this contract without notice.",
-      "8.3 The Parties shall also have the right to withdraw from this Contract at any time, by written notice sent to the other Party by registered letter with return receipt, with at least 30 (thirty) days’ notice, sent to the addresses set out in Art. 12.1 below.",
+      "8.3 The Parties shall also have the right to withdraw from this Contract at any time, by written notice sent to the other Party by registered letter with return receipt or by certified email (PEC), with at least 30 (thirty) days’ notice, sent to the addresses set out in Art. 12.1 below.",
       "8.4 It is understood between the Parties that, at the end of this Contract for any reason, the commitments shall remain in force until all initiatives in progress or started have been successfully completed and ISTITUTO OIKOS E.T.S. shall not be required to pay any indemnity or compensation of any kind, on any account, to the other Party.",
       `8.5 The parties agree and stipulate the following express termination clause (art. 1456 of the Italian Civil Code): this contract shall be automatically terminated if the services are not performed in the manner provided for in art. 4 of the contract. The obligations to be performed on pain of termination and borne by ${B} concern, precisely, the delivery of the services and initiatives referred to in art. 4.`,
       "This clause shall be considered an integral part of this contract.",
@@ -288,7 +289,7 @@ export function buildContractBlocksEn(r: ContractRequestRow): ContractBlock[] {
     add("art12", "ARTICLE 12 – COMMUNICATIONS", [
       "12.1 The contractual communications provided for in this agreement shall be made in writing by email to the attention of the following contact persons, at the following offices:",
       "For ISTITUTO OIKOS E.T.S.",
-      "Attn. Legal Representative Giuseppe Guida – Administrative Office in 20134 Milan – Via Crescenzago 1 – email: segreteria.it@istituto-oikos.org",
+      "Attn. Legal Representative Giuseppe Guida – Administrative Office in 20134 Milan – Via Crescenzago 1 – email: segreteria.it@istituto-oikos.org; PEC: istituto-oikos@pec.it",
       `For ${B}`,
       `Attn. ${B}${r.address ? ` – tax domicile in ${r.address}` : ""} – email: ${r.email || "____________"}${r.pec ? ` – PEC: ${r.pec}` : ""}`,
       "12.2 The Parties may change the above addresses by giving prior suitable notice, on pain of unenforceability, to the other Party, indicating the date from which the new address will take effect.",

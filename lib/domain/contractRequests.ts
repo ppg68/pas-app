@@ -193,6 +193,13 @@ function bullets(text: string | null | undefined): string {
   return lines(text).map((l) => `- ${l.replace(/^[-•]\s*/, "")}`).join("\n");
 }
 
+/** Last line before the project in art. 4 (individual): optional place of work, then the project lead-in. */
+export function workPlaceLine(place: string | null | undefined, label: string, tail: string): string {
+  const p = (place ?? "").trim().replace(/[.,;]+$/, "");
+  if (!p) return tail.charAt(0).toUpperCase() + tail.slice(1);
+  return `${p.includes(":") ? p : `${label}: ${p}`}, ${tail}`;
+}
+
 // Oikos standard travel policies quoted in the individual contract (art. 7). Update when renewed.
 export const OIKOS_POLICIES = [
   "EUROP ASSISTANCE Multirischi in missione n° 40236Q (ex 11888) Modulo B – MEDIO",
@@ -276,7 +283,7 @@ export function buildContractBlocks(r: ContractRequestRow): ContractBlock[] {
         `**${name.toUpperCase()}**`,
         r.address ? `Residente in ${r.address}` : "",
         [r.tax_code ? `Cod.Fisc. ${r.tax_code}` : "", r.vat_number ? `P.Iva ${r.vat_number}` : ""].filter(Boolean).join(" - "),
-        `in qualità ${d.capacity || "Consulente"}`,
+        `in qualità di ${(d.capacity || "Consulente").trim().replace(/^di\s+/i, "")}`,
         "",
         "di seguito, singolarmente, “Parte” o, congiuntamente “Parti”",
       ].filter((l, i, a) => l !== "" || a[i - 1] !== "").join("\n"),
@@ -328,7 +335,8 @@ export function buildContractBlocks(r: ContractRequestRow): ContractBlock[] {
       `ISTITUTO OIKOS E.T.S. conferisce l’incarico a ${B}, che accetta di prestare consulenza e compiere le seguenti attività:`,
       bullets(r.activities),
       "",
-      r.work_place ? `Il consulente svolgerà le sue funzioni presso: ${r.work_place.trim()}, nell’ambito del progetto:` : "Il consulente svolgerà le sue funzioni nell’ambito del progetto:",
+      "Il Consulente svolgerà la propria attività indifferentemente presso il proprio domicilio, presso la sede del Committente o presso le aree di progetto, secondo le necessità derivanti dalla realizzazione delle attività previste, senza alcun vincolo di subordinazione, né etero-organizzazione né eterodirezione da parte del Committente.",
+      workPlaceLine(r.work_place, "Luogo di svolgimento", "nell’ambito del progetto:"),
       "",
       `${projectQuoted}${internal}`,
       ...(r.objective ? ["", `L’obiettivo finale della consulenza consiste in: ${r.objective.trim()}`] : []),
@@ -401,7 +409,7 @@ export function buildContractBlocks(r: ContractRequestRow): ContractBlock[] {
     add("art8", "ARTICOLO 8 – DURATA E RECESSO", [
       `8.1 Il presente Contratto avrà decorrenza ${startTxt} ${endTxt}.`,
       "8.2 Il contratto può essere risolto per mutuo consenso delle parti contraenti, per giusta causa o per motivi di forza maggiore. Nel caso di prestazione all’estero in cui, nel paese ospitante, dovessero sorgere operazioni di polizia, operazioni di carattere militare, attività politiche o eventi di calamità naturale, che richiedano l’immediato rimpatrio del prestatore d’opera per ragioni di sicurezza dello stesso, il committente avrà la facoltà di dare disdetta dal presente contratto senza preavviso.",
-      "8.3 Le Parti avranno altresì la facoltà di recedere in qualsiasi momento dal presente Contratto, mediante comunicazione scritta, da inviarsi all’altra Parte, a mezzo di lettera raccomandata A.R., con un preavviso di almeno 30 (trenta) giorni, trasmessa agli indirizzi di cui al successivo Art. 12.1",
+      "8.3 Le Parti avranno altresì la facoltà di recedere in qualsiasi momento dal presente Contratto, mediante comunicazione scritta, da inviarsi all’altra Parte, a mezzo di lettera raccomandata A.R. o PEC, con un preavviso di almeno 30 (trenta) giorni, trasmessa agli indirizzi di cui al successivo Art. 12.1",
       "8.4 Resta inteso tra le Parti che, al termine del presente Contratto per qualsiasi causa, gli impegni resteranno comunque in vigore fino a quando non saranno giunte a buon fine tutte le iniziative in essere o avviate e ISTITUTO OIKOS E.T.S. non sarà tenuta al pagamento di alcuna indennità o compenso di alcun genere, ad alcun titolo, a favore dell’altra Parte.",
       `8.5 Le parti convengono e stipulano la seguente clausola risolutiva espressa art 1456 C.C: Il presente contratto deve intendersi automaticamente risolto nel caso in cui le prestazioni non vengano adempiute secondo le modalità previste all’art. 4 del contratto. Le obbligazioni da eseguirsi a pena di risoluzione e poste a carico di ${B} riguardano precisamente, la realizzazione di servizi e iniziative di cui all’art. 4.`,
       "La presente clausola è da considerarsi come parte integrante del presente contratto.",
@@ -437,7 +445,7 @@ export function buildContractBlocks(r: ContractRequestRow): ContractBlock[] {
     add("art12", "ARTICOLO 12 – COMUNICAZIONI", [
       "12.1 Le comunicazioni contrattualistiche previste dal presente accordo saranno effettuate per iscritto via email all’attenzione dei seguenti referenti, presso le sedi:",
       "Per ISTITUTO OIKOS E.T.S.",
-      "Att.ne del Rappresentante Legale Giuseppe Guida – Sede Amministrativa in 20134 Milano – Via Crescenzago 1- email: segreteria.it@istituto-oikos.org",
+      "Att.ne del Rappresentante Legale Giuseppe Guida – Sede Amministrativa in 20134 Milano – Via Crescenzago 1- email: segreteria.it@istituto-oikos.org; pec: istituto-oikos@pec.it",
       `Per ${B}`,
       `Att.ne ${B}${r.address ? ` – domicilio fiscale in ${r.address}` : ""} – email: ${r.email || "____________"}${r.pec ? ` – PEC: ${r.pec}` : ""}`,
       "12.2 È fatta salva la facoltà delle Parti di modificare i suddetti indirizzi, dandone idonea preventiva comunicazione, a pena di inopponibilità, all’altra Parte, nella quale dovrà essere indicato il termine da cui il nuovo indirizzo diverrà efficace.",
