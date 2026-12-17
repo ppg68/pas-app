@@ -38,6 +38,16 @@ export default async function TripDetail({
   const anySigned = approvals.some((a) => a.signed_at);
   const canEdit = isOwner && r.status === "pending" && !anySigned;
   const canPrepareLetter = Boolean(letterKind(r)) && (roles.includes("CAP") || isAdmin) && (r.status === "approved" || r.status === "closed");
+  // gender and Oikos band of the traveler from Geko, to prefill the letter (null if not found)
+  let geko: { gender: string | null; profile: string | null } | null = null;
+  if (canPrepareLetter) {
+    const { data: found } = await supabase.rpc("trip_person_geko", { p_name: r.traveler_name });
+    const row = ((found ?? []) as { gender: string | null; oikos_band: string | null }[])[0];
+    if (row) {
+      const band = (row.oikos_band ?? "").trim().toUpperCase();
+      geko = { gender: row.gender, profile: /^[A-F][12]?$/.test(band) ? band[0] : null };
+    }
+  }
   const sections = tripSections(r, approvals).filter((s) => s.title !== "Approvazioni e storia");
 
   return (
@@ -158,12 +168,25 @@ export default async function TripDetail({
                 <input name="l_tax_code" defaultValue={r.letter?.tax_code ?? ""} />
               </div>
             </div>
+            <div className="field" style={{ maxWidth: 320 }}>
+              <label>Genere (per &ldquo;il&rdquo; / &ldquo;la&rdquo; nel testo)</label>
+              <select name="l_gender" defaultValue={r.letter?.gender ?? geko?.gender ?? ""}>
+                <option value="">Non indicato</option>
+                <option value="F">{r.traveler_type === "cococo" ? "Donna (la Collaboratrice)" : "Donna (la Dipendente)"}</option>
+                <option value="M">{r.traveler_type === "cococo" ? "Uomo (il Collaboratore)" : "Uomo (il Dipendente)"}</option>
+              </select>
+              <p className="subtitle" style={{ margin: "4px 0 0" }}>
+                {geko?.gender || geko?.profile
+                  ? `Da Geko: ${[geko.gender === "F" ? "donna" : geko.gender === "M" ? "uomo" : "", geko.profile ? `profilo ${geko.profile}` : ""].filter(Boolean).join(", ")}. Puoi cambiare.`
+                  : "Nessun dato trovato in Geko per questo nominativo: scegli a mano."}
+              </p>
+            </div>
             {r.traveler_type === "cococo" && (
               <>
                 <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
                   <div className="field" style={{ flex: 1, minWidth: 160 }}>
                     <label>Profilo professionale (A-F)</label>
-                    <select name="l_profile" defaultValue={r.letter?.profile ?? ""}>
+                    <select name="l_profile" defaultValue={r.letter?.profile ?? geko?.profile ?? ""}>
                       <option value="">—</option>
                       {["A", "B", "C", "D", "E", "F"].map((x) => (
                         <option key={x} value={x}>

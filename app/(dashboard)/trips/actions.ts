@@ -459,7 +459,7 @@ export async function prepareTripLetter(id: string, formData: FormData) {
   const { data: req } = await supabase.from("trip_requests").select("*").eq("id", id).maybeSingle();
   if (!req) fail("/trips", "Richiesta non trovata.");
   const letter: LetterData = {};
-  for (const k of ["birth_place", "birth_date", "residence", "tax_code", "profile", "daily_fee", "extra_fee"] as const) {
+  for (const k of ["birth_place", "birth_date", "residence", "tax_code", "gender", "profile", "daily_fee", "extra_fee"] as const) {
     const v = str(formData, `l_${k}`);
     if (v) letter[k] = k === "tax_code" ? v.toUpperCase() : v;
   }

@@ -93,6 +93,8 @@ export type LetterData = {
   birth_date?: string;
   residence?: string;
   tax_code?: string;
+  /** "F" o "M": la lettera scrive "la Collaboratrice" / "il Collaboratore" */
+  gender?: string;
   /** profilo professionale A-F dell'Accordo Collettivo (solo collaboratori) */
   profile?: string;
   /** compenso giornaliero lordo (collaboratori) */

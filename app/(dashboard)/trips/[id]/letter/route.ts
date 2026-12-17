@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { buildContractDocx } from "@/lib/domain/contractDocx";
 import type { ContractBlock } from "@/lib/domain/contractRequests";
-import { letterKind } from "@/lib/domain/tripLetter";
+import { letterKind, letterLayout } from "@/lib/domain/tripLetter";
 import type { TripRow } from "@/lib/domain/trips";
 
 export const dynamic = "force-dynamic";
@@ -24,7 +24,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!(roles ?? []).some((x) => x.role === "CAP" || x.role === "ADMIN")) return new Response("La lettera la prepara il CAP.", { status: 403 });
   if (!r.letter_text) return new Response("La lettera non è ancora stata preparata.", { status: 404 });
 
-  const buf = await buildContractDocx(r.letter_text as ContractBlock[]);
+  const buf = await buildContractDocx(r.letter_text as ContractBlock[], letterLayout(r));
   const safe = `${r.number} ${r.traveler_name}`.replace(/[^\p{L}\p{N} _-]+/gu, "").trim() || "lettera";
   return new Response(new Uint8Array(buf), {
     headers: {

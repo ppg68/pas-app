@@ -18,6 +18,60 @@ export function letterKind(r: Pick<TripRow, "traveler_type" | "scope">): LetterK
   return null;
 }
 
+/** Heading of the Word: title and annex code, as numbered in PR09_1.5 (AA04-AA07). */
+export function letterLayout(r: Pick<TripRow, "traveler_type" | "scope">): { title: string; code: string } | undefined {
+  const kind = letterKind(r);
+  if (!kind) return undefined;
+  const extra = r.scope === "extra_eu";
+  if (kind === "employee")
+    return extra
+      ? { title: "Lettera di Incarico per Missioni Extra EU Dipendenti", code: "PR09_1.5_AA05" }
+      : { title: "Lettera di Incarico per Missioni EU Dipendenti", code: "PR09_1.5_AA04" };
+  return extra
+    ? { title: "Lettera di Incarico per Missioni Extra EU Co.Co.Co.", code: "PR09_1.5_AA07" }
+    : { title: "Lettera di Incarico per Missioni EU Co.Co.Co.", code: "PR09_1.5_AA06" };
+}
+
+// The templates are written in the masculine (with some "il/la"). Once the gender is known the text is
+// resolved to one form; [masculine or mixed, feminine]. Order matters: longer phrases first.
+const FEMININE: [RegExp, string][] = [
+  [/al\/alla Collaboratore\/trice/g, "alla Collaboratrice"],
+  [/al\/alla Dipendente/g, "alla Dipendente"],
+  [/lo\/la stesso\/a/g, "la stessa"],
+  [/a lui\/lei/g, "a lei"],
+  [/a lui affidati/g, "a lei affidati"],
+  [/che gli verrà/g, "che le verrà"],
+  [/affidategli/g, "affidatele"],
+  [/assegnategli/g, "assegnatele"],
+  [/rimanendo libero/g, "rimanendo libera"],
+  [/sarà sottoposto/g, "sarà sottoposta"],
+  [/unico responsabile/g, "unica responsabile"],
+  [/quest'ultimo/g, "quest'ultima"],
+  [/nato a/g, "nata a"],
+  [/denominato "(Collaboratore|Dipendente)"/g, 'denominata "$1"'],
+  [/\bIl(?:\/La)? (Collaboratore|Dipendente)/g, "La $1"],
+  [/\bil(?:\/la)? (Collaboratore|collaboratore|Dipendente|dipendente)/g, "la $1"],
+  [/\bdel (Collaboratore|collaboratore|Dipendente|dipendente)/g, "della $1"],
+  [/\bal (Collaboratore|Dipendente)/g, "alla $1"],
+  [/\bdal (Collaboratore|Dipendente)/g, "dalla $1"],
+  [/\bsul (Collaboratore|Dipendente)/g, "sulla $1"],
+  [/Collaboratore/g, "Collaboratrice"],
+  [/collaboratore/g, "collaboratrice"],
+];
+const MASCULINE: [RegExp, string][] = [
+  [/al\/alla Collaboratore\/trice/g, "al Collaboratore"],
+  [/al\/alla Dipendente/g, "al Dipendente"],
+  [/lo\/la stesso\/a/g, "lo stesso"],
+  [/a lui\/lei/g, "a lui"],
+  [/Il\/La /g, "Il "],
+  [/il\/la /g, "il "],
+];
+
+function gendered(text: string, gender: string | undefined): string {
+  const rules = gender === "F" ? FEMININE : gender === "M" ? MASCULINE : [];
+  return rules.reduce((t, [re, to]) => t.replace(re, to), text);
+}
+
 const amount = (s: string | undefined) => {
   const n = parseFloat(String(s ?? "").replace(/\./g, "").replace(",", "."));
   return Number.isFinite(n) && n > 0 ? moneyIt(n) : BLANK;
@@ -54,7 +108,7 @@ export function buildLetterBlocks(r: TripRow, today = new Date().toISOString().s
   const signer = emp ? "Giuseppe Guida" : "Dott. Giuseppe Guida";
 
   const blocks: ContractBlock[] = [];
-  const add = (key: string, title: string, body: string) => blocks.push({ key, title, body });
+  const add = (key: string, title: string, body: string) => blocks.push({ key, title, body: gendered(body, L.gender) });
 
   // ---- parties
   add(
@@ -256,9 +310,10 @@ export function buildLetterBlocks(r: TripRow, today = new Date().toISOString().s
       `- ${project || BLANK}`,
       `- Incarico: ${role}`,
       "",
-      ...(r.tdr ? r.tdr.split(/\r?\n/) : [BLANK]),
     ].join("\n"),
   );
+  // the terms of reference are the requester's own words: appended as written
+  blocks[blocks.length - 1].body += "\n" + (r.tdr ? r.tdr.split(/\r?\n/).join("\n") : BLANK);
   add("closing", "", sig([`Milano, lì ${dateLong(today)}`, `per il Committente: ${signer}`, `Per accettazione: ${name}`]));
   return blocks;
 }

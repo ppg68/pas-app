@@ -1095,6 +1095,7 @@ export type Database = {
         Returns: Json
       }
       save_trip_letter: { Args: { rid: string; p_letter: Json | null; p_text: Json | null; p_set_text: boolean }; Returns: undefined }
+      trip_person_geko: { Args: { p_name: string }; Returns: { gender: string | null; oikos_band: string | null }[] }
       ensure_profile: { Args: never; Returns: undefined }
       has_contracts_access: { Args: { uid: string }; Returns: boolean }
       is_admin: { Args: { uid: string }; Returns: boolean }
