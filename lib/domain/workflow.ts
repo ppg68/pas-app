@@ -251,6 +251,9 @@ export async function createPaymentRequest(formData: FormData) {
   }
   if (!(category in PAYMENT_ONLY_CATEGORIES)) fail(path, "Choose the category of the expense.");
 
+  const split = parseAllocations(formData, { projectCode, budgetLine });
+  if (split.error) fail(path, split.error);
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -302,6 +305,7 @@ export async function createPaymentRequest(formData: FormData) {
       country,
       project_code: projectCode,
       budget_line: budgetLine,
+      allocations: split.rows,
       description,
       estimated_price: amount,
       currency,

@@ -4,6 +4,7 @@ import { useState } from "react";
 import MoneyInput from "@/components/MoneyInput";
 import SubmitButton from "@/components/SubmitButton";
 import { createPaymentRequest } from "@/lib/domain/workflow";
+import { SplitProjects } from "@/components/requests/SplitProjects";
 import { cupForProject } from "@/lib/domain/projectCups";
 import type { Candidate } from "@/components/requests/NewRequestForm";
 import {
@@ -115,6 +116,7 @@ export default function NewPaymentForm({
         <label>Budget line{!coordination && REQUIRED}</label>
         <input name="budget_line" required={!coordination} />
       </div>
+      {!coordination && <SplitProjects project={project} />}
       <div className="field">
         <label>Supplier / beneficiary{REQUIRED}</label>
         <input name="supplier" required />
