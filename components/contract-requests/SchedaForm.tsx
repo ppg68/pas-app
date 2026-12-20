@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import ProjectInput from "@/components/requests/ProjectInput";
 import MoneyInput from "@/components/MoneyInput";
 import SubmitButton from "@/components/SubmitButton";
 import type { FormState } from "@/app/(dashboard)/contract-requests/actions";
@@ -223,7 +224,7 @@ export default function SchedaForm({
           </div>
           <div className="field" style={col()}>
             <label>Internal code (e.g. 209E) *</label>
-            <input name="internal_code" defaultValue={d.internal_code ?? ""} required />
+            <ProjectInput name="internal_code" defaultValue={d.internal_code ?? ""} required />
           </div>
           <div className="field" style={col()}>
             <label>Budget line</label>

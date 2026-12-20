@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ProjectInput from "@/components/requests/ProjectInput";
 import { useRouter } from "next/navigation";
 import type { TripSaveResult } from "@/app/(dashboard)/trips/actions";
 import MoneyInput from "@/components/MoneyInput";
@@ -168,7 +169,7 @@ export default function TripForm({
             <div key={i} style={{ ...row, alignItems: "flex-end" }}>
               <div className="field" style={col(2, 150)}>
                 <label>Progetto (nome completo o codice) *</label>
-                <input name={`alloc_${i}_code`} value={a.project_code} onChange={(e) => patch(i, { project_code: e.target.value })} />
+                <ProjectInput name={`alloc_${i}_code`} value={a.project_code} onChange={(e) => patch(i, { project_code: e.target.value })} />
               </div>
               <div className="field" style={col(1, 110)}>
                 <label>Budget line *</label>
@@ -278,7 +279,7 @@ export default function TripForm({
         <div style={row}>
           <div className="field" style={col()}>
             <label>Codice interno progetto</label>
-            <input name="internal_code" value={mainCode} onChange={(e) => changeMainCode(e.target.value)} />
+            <ProjectInput name="internal_code" value={mainCode} onChange={(e) => changeMainCode(e.target.value)} />
           </div>
           <div className="field" style={col()}>
             <label>Finanziatore / codice attribuito dal donatore</label>

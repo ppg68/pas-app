@@ -1,6 +1,7 @@
 "use client";
 
 import { FUELS, aciPrice, fuelKey, fuelUnit, type FuelPriceRow } from "@/lib/domain/fuelPrices";
+import ProjectInput from "@/components/requests/ProjectInput";
 import { projectKey, type ProjectCodes } from "@/lib/domain/projectCups";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -476,7 +477,7 @@ export default function ExpenseForm({
       <div style={row}>
         <div className="field" style={col()}>
           <label>Internal project code *</label>
-          <input name="internal_code" value={internal} onChange={(e) => changeInternal(e.target.value)} required />
+          <ProjectInput name="internal_code" value={internal} onChange={(e) => changeInternal(e.target.value)} required />
         </div>
         <div className="field" style={col()}>
           <label>Official donor project code{known ? " (from Approved projects)" : ""}</label>

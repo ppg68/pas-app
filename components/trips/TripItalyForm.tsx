@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ProjectInput from "@/components/requests/ProjectInput";
 import { useRouter } from "next/navigation";
 import type { TripSaveResult } from "@/app/(dashboard)/trips/actions";
 import MoneyInput from "@/components/MoneyInput";
@@ -256,7 +257,7 @@ export default function TripItalyForm({
                   <div key={i} style={{ ...row, alignItems: "flex-end" }}>
                     <div className="field" style={col(2, 150)}>
                       <label>Progetto n° *</label>
-                      <input name={`alloc_${i}_code`} value={a.project_code} onChange={(e) => patch(i, { project_code: e.target.value })} />
+                      <ProjectInput name={`alloc_${i}_code`} value={a.project_code} onChange={(e) => patch(i, { project_code: e.target.value })} />
                     </div>
                     <div className="field" style={col(1, 110)}>
                       <label>Budget line n° *</label>

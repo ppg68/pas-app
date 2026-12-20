@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import ProjectInput from "@/components/requests/ProjectInput";
 import MoneyInput from "@/components/MoneyInput";
 import SubmitButton from "@/components/SubmitButton";
 import InvoiceFileInput, { type UploadedInvoiceFile } from "@/components/invoices/InvoiceFileInput";
@@ -264,7 +265,7 @@ export default function NewInvoiceForm({
       <div style={row}>
         <div className="field" style={{ flex: 1, minWidth: 130 }}>
           <label>Project</label>
-          <input name="project_code" value={project} onChange={(e) => setProject(e.target.value)} />
+          <ProjectInput name="project_code" value={project} onChange={(e) => setProject(e.target.value)} />
         </div>
         <div className="field" style={{ flex: 1, minWidth: 130 }}>
           <label>Budget line</label>

@@ -1,4 +1,5 @@
 import { createContract } from "../actions";
+import ProjectInput from "@/components/requests/ProjectInput";
 import MoneyInput from "@/components/MoneyInput";
 import { CONTRACT_KIND_SUGGESTIONS, CONTRACT_UNITS } from "@/lib/domain/contracts";
 
@@ -75,7 +76,7 @@ export default async function NewContractPage({
           </div>
           <div className="field" style={{ flex: 1 }}>
             <label>Project (Progetto)</label>
-            <input name="project_code" />
+            <ProjectInput name="project_code" />
           </div>
           <div className="field" style={{ flex: 1 }}>
             <label>IR</label>
