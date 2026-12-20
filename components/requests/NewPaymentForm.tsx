@@ -93,9 +93,17 @@ export default function NewPaymentForm({
           ))}
         </select>
       </div>
-      <div className="field">
-        <label>Project code{REQUIRED}</label>
-        <input name="project_code" required value={project} onChange={(e) => setProject(e.target.value)} />
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+        <div className="field" style={{ width: 160 }}>
+          <label>Project code{REQUIRED}</label>
+          <input name="project_code" required value={project} onChange={(e) => setProject(e.target.value)} />
+        </div>
+        <div className="field" style={{ width: 140 }}>
+          <label>Budget line{!coordination && REQUIRED}</label>
+          <input name="budget_line" required={!coordination} />
+        </div>
+      </div>
+      <div className="field" style={{ marginTop: -6 }}>
         <label className="checkbox-row" style={{ marginTop: 6 }}>
           <input type="checkbox" name="coordination_cost" checked={coordination} onChange={(e) => setCoordination(e.target.checked)} />{" "}
           Coordination cost (no linked project) — only the RAC authorizes
@@ -112,10 +120,6 @@ export default function NewPaymentForm({
           </label>
         </div>
       )}
-      <div className="field">
-        <label>Budget line{!coordination && REQUIRED}</label>
-        <input name="budget_line" required={!coordination} />
-      </div>
       {!coordination && <SplitProjects project={project} />}
       <div className="field">
         <label>Supplier / beneficiary{REQUIRED}</label>

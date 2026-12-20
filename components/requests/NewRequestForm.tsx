@@ -101,9 +101,17 @@ export default function NewRequestForm({
         <label>Country (IT for HQ numbering)<span style={{ color: "var(--brick)" }} title="Required"> *</span></label>
         <input name="country" defaultValue="IT" required />
       </div>
-      <div className="field">
-        <label>Project code<span style={{ color: "var(--brick)" }} title="Required"> *</span></label>
-        <input name="project_code" required value={project} onChange={(e) => setProject(e.target.value)} />
+      <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+        <div className="field" style={{ width: 160 }}>
+          <label>Project code<span style={{ color: "var(--brick)" }} title="Required"> *</span></label>
+          <input name="project_code" required value={project} onChange={(e) => setProject(e.target.value)} />
+        </div>
+        <div className="field" style={{ width: 140 }}>
+          <label>Budget line{!coordination && <span style={{ color: "var(--brick)" }} title="Required"> *</span>}</label>
+          <input name="budget_line" required={!coordination} />
+        </div>
+      </div>
+      <div className="field" style={{ marginTop: -6 }}>
         <label className="checkbox-row" style={{ marginTop: 6 }}>
           <input
             type="checkbox"
@@ -113,6 +121,7 @@ export default function NewRequestForm({
           />{" "}
           Coordination cost (no linked project)
         </label>
+        {coordination && <div className="hint">Not needed for coordination costs (purchases on the structure).</div>}
       </div>
       {askCapacity && (
         <div className="field" style={{ gap: 4 }}>
@@ -130,11 +139,6 @@ export default function NewRequestForm({
           )}
         </div>
       )}
-      <div className="field">
-        <label>Budget line{!coordination && <span style={{ color: "var(--brick)" }} title="Required"> *</span>}</label>
-        <input name="budget_line" required={!coordination} />
-        {coordination && <div className="hint">Not needed for coordination costs (purchases on the structure).</div>}
-      </div>
       {!coordination && <SplitProjects project={project} />}
       <div className="field">
         <label>Description<span style={{ color: "var(--brick)" }} title="Required"> *</span></label>
