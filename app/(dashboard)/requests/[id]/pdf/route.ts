@@ -1,3 +1,4 @@
+import { readAllocations, allocationLabel } from "@/lib/domain/allocations";
 import { createClient } from "@/lib/supabase/server";
 import { cupForProject, fetchProjectCups } from "@/lib/domain/projectCups";
 import { buildRequestPdf, type PdfSection } from "@/lib/domain/requestPdf";
@@ -97,6 +98,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const cup = cupForProject(await fetchProjectCups(supabase), r.project_code) ?? r.cup_code;
   const winner = (offers ?? []).find((o) => o.id === r.winner_offer_id) ?? null;
 
+  const allocs = readAllocations(r.allocations);
   const sections: PdfSection[] = [];
 
   sections.push({
@@ -106,8 +108,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       ["Compiled by", r.initiated_by ? name(r.initiated_by) : (r.legacy_initiator_name ?? "—")],
       ["Date", when(r.created_at)],
       ["Office / country", r.country],
-      ["Project", r.project_code],
-      ["Budget line", r.budget_line],
+      ...(allocs.length > 1
+        ? ([["Projects (split)", allocs.map(allocationLabel).join("\n")]] as [string, string][])
+        : ([["Project", r.project_code], ["Budget line", r.budget_line]] as [string, string][])),
       ["Description", r.description],
       ["Estimated amount", `${money(r.estimated_price)} ${r.currency}`],
       ["Procedure", config.label],

@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { fetchProjectCups, cupForProject } from "@/lib/domain/projectCups";
 import { sendEmail, escapeHtml } from "@/lib/notify";
+import { parseAllocations } from "@/lib/domain/allocations";
 import { ADVANCE_REASONS, ADVANCE_PROOF_DOC_KEYS, isAdvanceOverdue } from "@/lib/domain/advances";
 import {
   isDerogation,
@@ -66,6 +67,9 @@ export async function createRequest(formData: FormData) {
   if (!PROC_CONFIG.some((c) => c.code === chosenProc)) {
     fail("/requests/new", "Choose the procedure.");
   }
+  // split of the IR on more than one project (main project = the fields above)
+  const split = parseAllocations(formData, { projectCode, budgetLine });
+  if (split.error) fail("/requests/new", split.error);
   // direct purchases have no offers: the supplier is typed here
   const directSupplier = chosenProc === "DIR" ? String(formData.get("direct_supplier") || "").trim() : "";
   if (chosenProc === "DIR" && !directSupplier) {
@@ -174,6 +178,7 @@ export async function createRequest(formData: FormData) {
       country,
       project_code: projectCode,
       budget_line: budgetLine,
+      allocations: split.rows,
       description,
       estimated_price: estimatedPrice,
       currency,

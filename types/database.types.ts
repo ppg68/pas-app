@@ -839,6 +839,7 @@ export type Database = {
           code: string
           coordination_cost: boolean
           direct_supplier: string | null
+          allocations: Json
           payment_only: boolean
           pay_category: string | null
           country: string
@@ -883,6 +884,7 @@ export type Database = {
           code: string
           coordination_cost?: boolean
           direct_supplier?: string | null
+          allocations?: Json
           payment_only?: boolean
           pay_category?: string | null
           country: string
@@ -927,6 +929,7 @@ export type Database = {
           code?: string
           coordination_cost?: boolean
           direct_supplier?: string | null
+          allocations?: Json
           payment_only?: boolean
           pay_category?: string | null
           country?: string

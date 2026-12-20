@@ -1,3 +1,4 @@
+import { readAllocations, allocationLabel } from "@/lib/domain/allocations";
 import { createClient } from "@/lib/supabase/server";
 import MoneyInput from "@/components/MoneyInput";
 import { fetchProjectCups, cupForProject } from "@/lib/domain/projectCups";
@@ -257,6 +258,7 @@ export default async function RequestDetailPage({
   const offersIndex = STAGE_ORDER.indexOf("offers");
   const winnerIndex = STAGE_ORDER.indexOf("winner");
   const paymentIndex = STAGE_ORDER.indexOf("payment");
+  const allocs = readAllocations(request.allocations);
   const effectiveCup = cupForProject(await fetchProjectCups(supabase), request.project_code) ?? request.cup_code;
 
   // new payment authorization form: in the payment card for the first payment, in its own card at the bottom for tranches
@@ -434,8 +436,9 @@ export default async function RequestDetailPage({
               ],
               ["Date", fmtWhen(request.created_at)],
               ["Office / country", request.country],
-              ["Project", request.project_code],
-              ["Budget line", request.budget_line],
+              ...(allocs.length > 1
+                ? ([["Projects (split)", allocs.map(allocationLabel).join("\n")]] as [string, string][])
+                : ([["Project", request.project_code], ["Budget line", request.budget_line]] as [string, string][])),
               ["Description", request.description],
               ["Estimated amount", `${money(request.estimated_price)} ${request.currency}`],
               ["Procedure", request.payment_only ? "Payment only (no IR)" : config.label],
@@ -467,7 +470,7 @@ export default async function RequestDetailPage({
           ).map(([label, value]) => (
             <div key={label} style={{ display: "contents" }}>
               <dt style={{ color: "var(--ink-soft)" }}>{label}</dt>
-              <dd style={{ margin: 0 }}>{value}</dd>
+              <dd style={{ margin: 0, whiteSpace: "pre-line" }}>{value}</dd>
             </div>
           ))}
         </dl>
