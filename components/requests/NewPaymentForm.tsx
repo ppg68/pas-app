@@ -76,10 +76,19 @@ export default function NewPaymentForm({
         subscriptions. Only the authorization of the payment is requested: administration (CAR or RAC) and, above 200 EUR,
         the PM as well. For purchases that need quotations use a normal request.
       </div>
-      <div className="field">
-        <label>Country (IT for HQ numbering){REQUIRED}</label>
-        <input name="country" defaultValue="IT" required />
-      </div>
+      {/* country hidden for now: always IT (HQ numbering) */}
+      <input type="hidden" name="country" value="IT" />
+      {creatorHasPmRole && (
+        <div className="field" style={{ gap: 4 }}>
+          <label>I am compiling this request as{REQUIRED}</label>
+          <label className="checkbox-row">
+            <input type="radio" name="compile_as" value="bh" checked={!compileAsPm} onChange={() => setCompileAsPm(false)} /> Budget Holder — a PM signs as well (above 200 EUR)
+          </label>
+          <label className="checkbox-row">
+            <input type="radio" name="compile_as" value="pm" checked={compileAsPm} onChange={() => setCompileAsPm(true)} /> PM — only the administration (CAR or RAC) signs
+          </label>
+        </div>
+      )}
       <div className="field">
         <label>Category{REQUIRED}</label>
         <select name="category" required defaultValue="">
@@ -109,17 +118,6 @@ export default function NewPaymentForm({
           Coordination cost (no linked project) — only the RAC authorizes
         </label>
       </div>
-      {creatorHasPmRole && (
-        <div className="field" style={{ gap: 4 }}>
-          <label>I am compiling this request as{REQUIRED}</label>
-          <label className="checkbox-row">
-            <input type="radio" name="compile_as" value="bh" checked={!compileAsPm} onChange={() => setCompileAsPm(false)} /> Budget Holder — a PM signs as well (above 200 EUR)
-          </label>
-          <label className="checkbox-row">
-            <input type="radio" name="compile_as" value="pm" checked={compileAsPm} onChange={() => setCompileAsPm(true)} /> PM — only the administration (CAR or RAC) signs
-          </label>
-        </div>
-      )}
       {!coordination && <SplitProjects project={project} />}
       <div className="field">
         <label>Supplier / beneficiary{REQUIRED}</label>

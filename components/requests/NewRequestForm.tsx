@@ -97,10 +97,24 @@ export default function NewRequestForm({
     <>
     <ApprovalLevelsTable current={proc} />
     <form action={createRequest} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      <div className="field">
-        <label>Country (IT for HQ numbering)<span style={{ color: "var(--brick)" }} title="Required"> *</span></label>
-        <input name="country" defaultValue="IT" required />
-      </div>
+      {/* country hidden for now: always IT (HQ numbering) */}
+      <input type="hidden" name="country" value="IT" />
+      {askCapacity && (
+        <div className="field" style={{ gap: 4 }}>
+          <label>I am compiling this request as<span style={{ color: "var(--brick)" }} title="Required"> *</span></label>
+          <label className="checkbox-row">
+            <input type="radio" name="compile_as" value="bh" checked={!compileAsPm} onChange={() => setCompileAsPm(false)} />{" "}
+            Budget Holder — a PM signs as well
+          </label>
+          <label className="checkbox-row">
+            <input type="radio" name="compile_as" value="pm" checked={compileAsPm} onChange={() => setCompileAsPm(true)} />{" "}
+            PM — only the administration (CAR or RAC) signs
+          </label>
+          {(proc === "DIR" || coordination) && (
+            <div className="hint">Direct purchases and coordination costs do not need the PM signature: this choice has no effect.</div>
+          )}
+        </div>
+      )}
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <div className="field" style={{ width: 160 }}>
           <label>Project code<span style={{ color: "var(--brick)" }} title="Required"> *</span></label>
@@ -123,22 +137,6 @@ export default function NewRequestForm({
         </label>
         {coordination && <div className="hint">Not needed for coordination costs (purchases on the structure).</div>}
       </div>
-      {askCapacity && (
-        <div className="field" style={{ gap: 4 }}>
-          <label>I am compiling this request as<span style={{ color: "var(--brick)" }} title="Required"> *</span></label>
-          <label className="checkbox-row">
-            <input type="radio" name="compile_as" value="bh" checked={!compileAsPm} onChange={() => setCompileAsPm(false)} />{" "}
-            Budget Holder — a PM signs as well
-          </label>
-          <label className="checkbox-row">
-            <input type="radio" name="compile_as" value="pm" checked={compileAsPm} onChange={() => setCompileAsPm(true)} />{" "}
-            PM — only the administration (CAR or RAC) signs
-          </label>
-          {(proc === "DIR" || coordination) && (
-            <div className="hint">Direct purchases and coordination costs do not need the PM signature: this choice has no effect.</div>
-          )}
-        </div>
-      )}
       {!coordination && <SplitProjects project={project} />}
       <div className="field">
         <label>Description<span style={{ color: "var(--brick)" }} title="Required"> *</span></label>
