@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { fetchProjectCups, cupForProject } from "@/lib/domain/projectCups";
+import { fetchProjectCups, cupForProject, fetchProjectList, unknownProjects } from "@/lib/domain/projectCups";
 import { sendEmail, escapeHtml } from "@/lib/notify";
 import { parseAllocations } from "@/lib/domain/allocations";
 import { ADVANCE_REASONS, ADVANCE_PROOF_DOC_KEYS, isAdvanceOverdue } from "@/lib/domain/advances";
@@ -88,6 +88,12 @@ export async function createRequest(formData: FormData) {
     fail("/requests/new", "A derogation requires the reason supporting it.");
   }
   const supabase = await createClient();
+  {
+    const projectError = coordinationCost
+      ? null
+      : unknownProjects(await fetchProjectList(supabase), [projectCode, ...split.rows.map((r) => r.project_code)]);
+    if (projectError) fail("/requests/new", projectError);
+  }
 
   const {
     data: { user },
@@ -255,6 +261,12 @@ export async function createPaymentRequest(formData: FormData) {
   if (split.error) fail(path, split.error);
 
   const supabase = await createClient();
+  {
+    const projectError = coordinationCost
+      ? null
+      : unknownProjects(await fetchProjectList(supabase), [projectCode, ...split.rows.map((r) => r.project_code)]);
+    if (projectError) fail(path, projectError);
+  }
   const {
     data: { user },
   } = await supabase.auth.getUser();

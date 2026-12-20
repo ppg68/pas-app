@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import type { Role } from "@/lib/domain/procedures";
-import { fetchProjectCups } from "@/lib/domain/projectCups";
+import { fetchProjectCups, fetchProjectList } from "@/lib/domain/projectCups";
 import { fetchProjectPms } from "@/lib/domain/projectPm";
 import ProcedureGuide from "@/components/requests/ProcedureGuide";
 import NewRequestForm, { type Candidate } from "@/components/requests/NewRequestForm";
@@ -23,6 +23,7 @@ export default async function NewRequestPage({
   } = await supabase.auth.getUser();
 
   const projectCups = await fetchProjectCups(supabase);
+  const projectList = await fetchProjectList(supabase);
 
   const [{ data: roleRows }, { data: profiles }, { data: assignmentRows }] = await Promise.all([
     supabase.from("user_roles").select("user_id, role").in("role", APPROVER_ROLES),
@@ -77,9 +78,9 @@ export default async function NewRequestPage({
       {error && <div className="banner error">{error}</div>}
 
       {paymentOnly ? (
-        <NewPaymentForm candidates={candidates} assignments={assignments} projectCups={projectCups} creatorHasPmRole={creatorHasPmRole} />
+        <NewPaymentForm candidates={candidates} assignments={assignments} projectCups={projectCups} projectList={projectList} creatorHasPmRole={creatorHasPmRole} />
       ) : (
-        <NewRequestForm candidates={candidates} assignments={assignments} projectCups={projectCups} creatorHasPmRole={creatorHasPmRole} />
+        <NewRequestForm candidates={candidates} assignments={assignments} projectCups={projectCups} projectList={projectList} creatorHasPmRole={creatorHasPmRole} />
       )}
     </div>
   );

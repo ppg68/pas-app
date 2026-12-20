@@ -5,7 +5,7 @@ import MoneyInput from "@/components/MoneyInput";
 import SubmitButton from "@/components/SubmitButton";
 import { createPaymentRequest } from "@/lib/domain/workflow";
 import { SplitProjects } from "@/components/requests/SplitProjects";
-import { cupForProject } from "@/lib/domain/projectCups";
+import { cupForProject, type ProjectOption } from "@/lib/domain/projectCups";
 import type { Candidate } from "@/components/requests/NewRequestForm";
 import {
   PAYMENT_ONLY_CATEGORIES,
@@ -26,11 +26,13 @@ export default function NewPaymentForm({
   candidates,
   assignments,
   projectCups,
+  projectList,
   creatorHasPmRole,
 }: {
   candidates: Partial<Record<Role, Candidate[]>>;
   assignments: Record<string, Partial<Record<"PM" | "CAR", string>>>;
   projectCups: Record<string, string>;
+  projectList: ProjectOption[];
   creatorHasPmRole: boolean;
 }) {
   const [project, setProject] = useState("");
@@ -78,6 +80,13 @@ export default function NewPaymentForm({
       </div>
       {/* country hidden for now: always IT (HQ numbering) */}
       <input type="hidden" name="country" value="IT" />
+      <datalist id="pas-project-list">
+        {projectList.map((o) => (
+          <option key={o.code} value={o.code}>
+            {o.title ?? ""}
+          </option>
+        ))}
+      </datalist>
       {creatorHasPmRole && (
         <div className="field" style={{ gap: 4 }}>
           <label>I am compiling this request as{REQUIRED}</label>
@@ -105,7 +114,7 @@ export default function NewPaymentForm({
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <div className="field" style={{ width: 160 }}>
           <label>Project code{REQUIRED}</label>
-          <input name="project_code" required value={project} onChange={(e) => setProject(e.target.value)} />
+          <input name="project_code" list="pas-project-list" autoComplete="off" required value={project} onChange={(e) => setProject(e.target.value.toUpperCase())} />
         </div>
         <div className="field" style={{ width: 140 }}>
           <label>Budget line{!coordination && REQUIRED}</label>

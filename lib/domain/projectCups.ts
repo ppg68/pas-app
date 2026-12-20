@@ -40,3 +40,22 @@ export async function fetchProjectCodes(
 export function cupForProject(cups: Record<string, string>, code: string | null | undefined): string | null {
   return cups[projectKey(code)] ?? null;
 }
+
+export type ProjectOption = { code: string; title: string | null };
+
+/** Projects of Progetti approvati with the flag "Conta progetto" (pas.project_list()), for the project-code drop-down. */
+export async function fetchProjectList(
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  supabase: SupabaseClient<any, any, any>
+): Promise<ProjectOption[]> {
+  const { data } = await supabase.rpc("project_list");
+  return ((data ?? []) as { codice: string; titolo: string | null }[]).map((r) => ({ code: r.codice, title: r.titolo }));
+}
+
+/** Error message if some code is not in the list (an empty list = function missing: no check). */
+export function unknownProjects(list: ProjectOption[], codes: string[]): string | null {
+  if (list.length === 0) return null;
+  const known = new Set(list.map((p) => projectKey(p.code)));
+  const bad = codes.filter((c) => c && !known.has(projectKey(c)));
+  return bad.length ? `Project code not found among the approved projects: ${bad.join(", ")}. Choose it from the list.` : null;
+}

@@ -5,7 +5,7 @@ import MoneyInput from "@/components/MoneyInput";
 import SubmitButton from "@/components/SubmitButton";
 import { createRequest } from "@/lib/domain/workflow";
 import { SplitProjects } from "@/components/requests/SplitProjects";
-import { cupForProject } from "@/lib/domain/projectCups";
+import { cupForProject, type ProjectOption } from "@/lib/domain/projectCups";
 import ApprovalLevelsTable from "@/components/requests/ApprovalLevelsTable";
 import {
   computeProcedure,
@@ -31,11 +31,13 @@ export default function NewRequestForm({
   candidates,
   assignments,
   projectCups,
+  projectList,
   creatorHasPmRole,
 }: {
   candidates: Partial<Record<Role, Candidate[]>>;
   assignments: Record<string, Partial<Record<"PM" | "CAR", string>>>;
   projectCups: Record<string, string>;
+  projectList: ProjectOption[];
   /** has the PM role: only then can the person choose to compile as PM */
   creatorHasPmRole: boolean;
 }) {
@@ -99,6 +101,13 @@ export default function NewRequestForm({
     <form action={createRequest} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {/* country hidden for now: always IT (HQ numbering) */}
       <input type="hidden" name="country" value="IT" />
+      <datalist id="pas-project-list">
+        {projectList.map((o) => (
+          <option key={o.code} value={o.code}>
+            {o.title ?? ""}
+          </option>
+        ))}
+      </datalist>
       {askCapacity && (
         <div className="field" style={{ gap: 4 }}>
           <label>I am compiling this request as<span style={{ color: "var(--brick)" }} title="Required"> *</span></label>
@@ -118,7 +127,7 @@ export default function NewRequestForm({
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         <div className="field" style={{ width: 160 }}>
           <label>Project code<span style={{ color: "var(--brick)" }} title="Required"> *</span></label>
-          <input name="project_code" required value={project} onChange={(e) => setProject(e.target.value)} />
+          <input name="project_code" list="pas-project-list" autoComplete="off" required value={project} onChange={(e) => setProject(e.target.value.toUpperCase())} />
         </div>
         <div className="field" style={{ width: 140 }}>
           <label>Budget line{!coordination && <span style={{ color: "var(--brick)" }} title="Required"> *</span>}</label>

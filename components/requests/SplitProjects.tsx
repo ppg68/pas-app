@@ -26,6 +26,8 @@ export function SplitProjects({ project }: { project: string }) {
               <div key={i} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
                 <input
                   name={`alloc_project_${i + 1}`}
+                  list="pas-project-list"
+                  autoComplete="off"
                   placeholder="Project code"
                   value={r.project}
                   onChange={(e) => updateRow(i, "project", e.target.value)}
