@@ -3,6 +3,7 @@ import {
   BorderStyle,
   Document,
   Footer,
+  Header,
   ImageRun,
   Packer,
   PageNumber,
@@ -11,14 +12,13 @@ import {
   TableCell,
   TableRow,
   TextRun,
-  VerticalAlign,
   WidthType,
 } from "docx";
 import type { ContractBlock } from "@/lib/domain/contractRequests";
 import { OIKOS_LOGO_BASE64 } from "@/lib/domain/oikosLogo";
 import { OIKOS_FOOTER_BASE64 } from "@/lib/domain/oikosFooter";
 
-/** Mission letters: boxed heading (logo | title + annex code), company data in the footer, bold recitals. */
+/** Mission letters (PR09_1.5 AA04-AA07): page header with annex code and title above the logo, company data in the footer, recitals in bold small caps. */
 export type LetterLayout = { title: string; code: string };
 
 // Layout copied from the contract in use (45_2026 CIHEAM): Calibri 10 pt, justified text, bold article
@@ -43,46 +43,6 @@ function runs(text: string, bold = false): TextRun[] {
   return out;
 }
 
-function letterHeading(l: LetterLayout): Table {
-  const line = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
-  const borders = { top: line, bottom: line, left: line, right: line };
-  const text = (t: string) =>
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { before: 40, after: 40 },
-      children: [new TextRun({ text: t, bold: true, color: "A6A6A6", font: FONT, size: 28 })],
-    });
-  return new Table({
-    alignment: AlignmentType.CENTER,
-    width: { size: 8782, type: WidthType.DXA },
-    columnWidths: [1787, 6995],
-    rows: [
-      new TableRow({
-        height: { value: 1124, rule: "atLeast" },
-        children: [
-          new TableCell({
-            borders,
-            width: { size: 1787, type: WidthType.DXA },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [new ImageRun({ type: "png", data: Buffer.from(OIKOS_LOGO_BASE64, "base64"), transformation: { width: 100, height: 87 } })],
-              }),
-            ],
-          }),
-          new TableCell({
-            borders,
-            width: { size: 6995, type: WidthType.DXA },
-            verticalAlign: VerticalAlign.CENTER,
-            children: [text(l.title), text(l.code)],
-          }),
-        ],
-      }),
-    ],
-  });
-}
-
 function blockParagraphs(block: ContractBlock, index: number, letter = false): (Paragraph | Table)[] {
   const out: (Paragraph | Table)[] = [];
   const closing = block.key === "closing";
@@ -105,11 +65,11 @@ function blockParagraphs(block: ContractBlock, index: number, letter = false): (
   }
 
   if (letter && parties) {
-    // "premesso che" and "si conviene e stipula quanto segue": bold, with room around them
+    // "premesso che" and "si conviene e stipula quanto segue": bold small caps, with room around them
     const text = block.body.replace(/\*\*/g, "").trim();
     return [
       new Paragraph({
-        children: runs(text, true),
+        children: [new TextRun({ text, bold: true, smallCaps: true, font: FONT, size: 22 })],
         alignment: AlignmentType.CENTER,
         keepNext: true,
         spacing: { before: 240, after: 240 },
@@ -186,7 +146,24 @@ export async function buildContractDocx(blocks: ContractBlock[], letter?: Letter
     title: "Contratto",
     sections: [
       {
-        properties: { page: { margin: { top: 993, bottom: 1134, left: 1134, right: 1134 } } },
+        properties: { page: { margin: letter ? { top: 1840, bottom: 1134, left: 1134, right: 1134, header: 700 } : { top: 993, bottom: 1134, left: 1134, right: 1134 } } },
+        headers: letter
+          ? {
+              default: new Header({
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.RIGHT,
+                    spacing: { after: 40 },
+                    children: [new TextRun({ text: `${letter.code} ${letter.title}`, font: FONT, size: 18 })],
+                  }),
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    children: [new ImageRun({ type: "png", data: Buffer.from(OIKOS_LOGO_BASE64, "base64"), transformation: { width: 117, height: 102 } })],
+                  }),
+                ],
+              }),
+            }
+          : undefined,
         footers: {
           default: new Footer({
             children: [
@@ -207,11 +184,10 @@ export async function buildContractDocx(blocks: ContractBlock[], letter?: Letter
           }),
         },
         children: [
-          // top of the first page: boxed heading for mission letters, otherwise the logo alone
-          ...(letter ? [letterHeading(letter)] : []),
+          // logo centred at the top of the first page (mission letters carry it in the page header)
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            spacing: { after: 240 },
+            spacing: { after: letter ? 0 : 240 },
             children: letter
               ? []
               : [

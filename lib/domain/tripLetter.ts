@@ -18,18 +18,18 @@ export function letterKind(r: Pick<TripRow, "traveler_type" | "scope">): LetterK
   return null;
 }
 
-/** Heading of the Word: title and annex code, as numbered in PR09_1.5 (AA04-AA07). */
+/** Page header of the Word: annex code and title, as numbered in PR09_1.5 (AA04-AA07) and in Denise's corrected template. */
 export function letterLayout(r: Pick<TripRow, "traveler_type" | "scope">): { title: string; code: string } | undefined {
   const kind = letterKind(r);
   if (!kind) return undefined;
   const extra = r.scope === "extra_eu";
   if (kind === "employee")
     return extra
-      ? { title: "Lettera di Incarico per Missioni Extra EU Dipendenti", code: "PR09_1.5_AA05" }
-      : { title: "Lettera di Incarico per Missioni EU Dipendenti", code: "PR09_1.5_AA04" };
+      ? { title: "Lettera Incarico Missioni extra EU dipendenti", code: "PR09_1.5_AA05" }
+      : { title: "Lettera Incarico Missioni EU dipendenti", code: "PR09_1.5_AA04" };
   return extra
-    ? { title: "Lettera di Incarico per Missioni Extra EU Co.Co.Co.", code: "PR09_1.5_AA07" }
-    : { title: "Lettera di Incarico per Missioni EU Co.Co.Co.", code: "PR09_1.5_AA06" };
+    ? { title: "Lettera Incarico Missioni extra EU Co.co.co.", code: "PR09_1.5_AA07" }
+    : { title: "Lettera Incarico Missioni EU Co.co.co.", code: "PR09_1.5_AA06" };
 }
 
 // The templates are written in the masculine (with some "il/la"). Once the gender is known the text is
