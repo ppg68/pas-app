@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import ProjectInput from "@/components/requests/ProjectInput";
 
 /** Optional split of a request on more than one project: the main project is the one in the fields of the form, no percentages. */
 export function SplitProjects({ project }: { project: string }) {
@@ -24,10 +25,8 @@ export function SplitProjects({ project }: { project: string }) {
             />
             {extraRows.map((r, i) => (
               <div key={i} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-                <input
+                <ProjectInput
                   name={`alloc_project_${i + 1}`}
-                  list="pas-project-list"
-                  autoComplete="off"
                   placeholder="Project code"
                   value={r.project}
                   onChange={(e) => updateRow(i, "project", e.target.value)}
