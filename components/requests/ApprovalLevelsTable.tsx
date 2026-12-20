@@ -33,7 +33,7 @@ export default function ApprovalLevelsTable({ current }: { current?: ProcCode | 
   });
 
   return (
-    <details className="card" style={{ marginBottom: 16 }} open>
+    <details className="card" style={{ marginBottom: 16 }}>
       <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 600 }}>
         Approval levels (PR04) — indicative thresholds
       </summary>
