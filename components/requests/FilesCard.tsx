@@ -87,6 +87,11 @@ export default function FilesCard({
     new Set(files.filter((f) => f.doc_key === "07" && f.protocol).map((f) => f.protocol as string))
   );
   const closed = !!archiveRequestedAt;
+  // the procedure cannot be closed for archiving without the invoice (07) and the proof of payment (10)
+  const missingToClose = [
+    files.some((f) => f.doc_key === "07") ? "" : "the invoice (07)",
+    files.some((f) => f.doc_key === "10") ? "" : "the proof of payment (10)",
+  ].filter(Boolean);
 
   async function upload(docKey: string, fileList: FileList | null) {
     if (!fileList || fileList.length === 0) return;
@@ -480,6 +485,10 @@ export default function FilesCard({
         ) : closed ? (
           <span style={{ color: "var(--ink-soft)" }}>
             Closed for archiving: the files will be moved to the server folders shortly.
+          </span>
+        ) : canArchive && stage === "completed" && missingToClose.length > 0 ? (
+          <span style={{ color: "var(--ink-soft)", fontSize: 12 }}>
+            Before closing the procedure, upload: {missingToClose.join(" and ")}.
           </span>
         ) : canArchive && stage === "completed" ? (
           <button type="button" className="primary" onClick={() => void closeForArchive()}>
