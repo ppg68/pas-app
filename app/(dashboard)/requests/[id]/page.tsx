@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { readAllocations, allocationLabel } from "@/lib/domain/allocations";
 import { createClient } from "@/lib/supabase/server";
 import MoneyInput from "@/components/MoneyInput";
@@ -724,7 +725,10 @@ export default async function RequestDetailPage({
                               {invList.map((x) => (
                                 <div key={x.id}>
                                   {x.supplier ?? "—"}
-                                  {x.protocol ? ` · ${x.protocol}` : ""} · {money(x.amount)} {x.currency}
+                                  {x.protocol ? ` · ${x.protocol}` : ""} · {money(x.amount)} {x.currency}{" "}
+                                  <Link href={`/invoices/${x.id}`} style={{ color: "var(--navy)", textDecoration: "underline", whiteSpace: "nowrap" }}>
+                                    open in Invoices →
+                                  </Link>
                                 </div>
                               ))}
                               {invTotal > a.amount + 0.01 && (
