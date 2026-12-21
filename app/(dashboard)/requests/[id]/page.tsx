@@ -7,6 +7,7 @@ import {
   procConfigFor,
   paymentSlots,
   waitingForPm,
+  waitingFor,
   irSlots,
   slotLabel,
   slotSigned,
@@ -507,7 +508,7 @@ export default async function RequestDetailPage({
                     <b>{fmtWhen(signature.signed_at)}</b>
                   </>
                 ) : afterPm && request.stage === "ir_auth" ? (
-                  "pending (signs after the PM)"
+                  `pending (signs after the ${waitingFor(slot, irSlotList, irSignedRoles.keys()) ?? "PM"})`
                 ) : (
                   "pending"
                 )}

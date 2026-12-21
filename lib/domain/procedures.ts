@@ -222,10 +222,21 @@ export function slotSigned(slot: SignSlot, signedRoles: Iterable<Role>): boolean
   return slot.roles.some((r) => set.has(r));
 }
 
-/** Signing order: the PM signs first; the administration (CAR / RAC) can sign only after the PM. */
-export function waitingForPm(slot: SignSlot, slots: SignSlot[], signedRoles: Iterable<Role>): boolean {
+/**
+ * Signing order: the PM signs first; the administration (CAR / RAC) can sign only after the PM. When CAR and RAC
+ * both sign as separate slots (derogation), the RAC signs after the CAR.
+ * Returns the role the slot is still waiting for, or null when it can sign.
+ */
+export function waitingFor(slot: SignSlot, slots: SignSlot[], signedRoles: Iterable<Role>): "PM" | "CAR" | null {
   const signed = [...signedRoles];
-  return !slot.roles.includes("PM") && slots.some((s) => s.roles.includes("PM") && !slotSigned(s, signed));
+  if (!slot.roles.includes("PM") && slots.some((s) => s.roles.includes("PM") && !slotSigned(s, signed))) return "PM";
+  const racAlone = slot.roles.length === 1 && slot.roles[0] === "RAC";
+  if (racAlone && slots.some((s) => s.roles.length === 1 && s.roles[0] === "CAR" && !slotSigned(s, signed))) return "CAR";
+  return null;
+}
+
+export function waitingForPm(slot: SignSlot, slots: SignSlot[], signedRoles: Iterable<Role>): boolean {
+  return waitingFor(slot, slots, signedRoles) !== null;
 }
 
 /** The role under which the user would sign this slot (first one they hold). */
