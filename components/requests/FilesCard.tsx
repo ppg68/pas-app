@@ -2,6 +2,7 @@
 
 import OfficePreview from "@/components/requests/OfficePreview";
 import { Fragment, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { advanceToPayment, advanceToPaymentAsAdvance } from "@/lib/domain/workflow";
@@ -56,6 +57,7 @@ export default function FilesCard({
   docsOk,
   advanceOk,
   folderPath,
+  invoiceIdByProtocol,
   afterDocKey,
   afterDoc,
 }: {
@@ -72,6 +74,8 @@ export default function FilesCard({
   /** only the invoice is missing: the payment can go on as an advance */
   advanceOk: boolean;
   folderPath: string | null;
+  /** invoice record (Invoices area) of each accounting protocol of this IR, to link the 07 files to it */
+  invoiceIdByProtocol?: Record<string, string>;
   /** content shown right after the folder with this key (e.g. the offers, after 03 Quotations received) */
   afterDocKey?: string;
   afterDoc?: ReactNode;
@@ -342,6 +346,14 @@ export default function FilesCard({
                 {needsProtocol && (
                   <span style={{ fontSize: 11 }}>
                     protocol: <b>{f.protocol || "—"}</b>
+                    {d.key === "07" && f.protocol && invoiceIdByProtocol?.[f.protocol] && (
+                      <>
+                        {" "}
+                        <Link href={`/invoices/${invoiceIdByProtocol[f.protocol]}`} style={{ color: "var(--navy)", textDecoration: "underline" }}>
+                          open in Invoices →
+                        </Link>
+                      </>
+                    )}
                     {!f.archived_at && !closed && canUpload && !viewOnly && (
                       <button
                         type="button"
