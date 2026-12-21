@@ -876,7 +876,7 @@ export default async function RequestDetailPage({
 
       {request.stage === "completed" && (
         <div className="card" style={{ textAlign: "center", color: "var(--navy)", fontWeight: 600 }}>
-          Request closed
+          Fully approved
         </div>
       )}
 
