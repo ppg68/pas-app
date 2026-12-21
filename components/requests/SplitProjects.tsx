@@ -3,7 +3,7 @@
 import { useState } from "react";
 import ProjectInput from "@/components/requests/ProjectInput";
 
-/** Optional split of a request on more than one project: the main project is the one in the fields of the form, no percentages. */
+/** Optional split of a request on more than one project: the first project is the one in the fields of the form, no percentages. */
 export function SplitProjects({ project }: { project: string }) {
   const [extraRows, setExtraRows] = useState<{ project: string; budget: string; note: string }[]>([]);
   const updateRow = (i: number, key: "project" | "budget" | "note", value: string) =>
@@ -18,10 +18,10 @@ export function SplitProjects({ project }: { project: string }) {
           </div>
         ) : (
           <>
-            <div className="hint">All the projects listed here (main project included) are charged by this request.</div>
+            <div className="hint">This request is charged to the project above and to the ones listed here.</div>
             <input
               name="alloc_note_0"
-              placeholder={`Note for ${project || "the main project"} (e.g. from March)`}
+              placeholder={`Note for ${project || "the project above"} (e.g. from March)`}
             />
             {extraRows.map((r, i) => (
               <div key={i} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
