@@ -45,6 +45,8 @@ export type SchedaData = {
   public_employee?: "" | "yes" | "no";
   tdr?: boolean; // Terms of Reference attached
   signing_date?: string; // yyyy-mm-dd
+  /** other projects the cost is split on, one per line (the main one is internal_code / budget_line) */
+  other_projects?: string;
 }
 
 export type ContractRequestRow = {
@@ -236,7 +238,8 @@ export function buildContractBlocks(r: ContractRequestRow): ContractBlock[] {
 
   const project = [r.donor_code, r.project_title].filter(Boolean).join(" - ");
   const projectQuoted = `**${project ? `“${project}”` : "“____________”"}**`;
-  const internal = r.internal_code ? ` (cod. int. ${r.internal_code})` : "";
+  const codes = internalCodes(r);
+  const internal = codes ? ` (cod. int. ${codes})` : "";
   const fee = amountInWords(r.amount);
   const amountTxt = moneyIt(r.amount, r.currency);
   const occasional = r.contract_type === "occasional";
@@ -503,4 +506,10 @@ export function buildContractBlocks(r: ContractRequestRow): ContractBlock[] {
   ].join("\n"));
 
   return blocks;
+}
+
+/** Internal code(s) quoted in the contract: the main one plus those of the other projects charged. */
+export function internalCodes(r: { internal_code: string | null; data?: { other_projects?: string } | null }): string {
+  const others = (r.data?.other_projects ?? "").split("\n").map((l) => l.split(/[·(]/)[0].trim());
+  return [...new Set([r.internal_code ?? "", ...others].filter(Boolean))].join(", ");
 }

@@ -160,6 +160,7 @@ export default async function ContractRequestDetail({
         <Item label="Period" value={`${r.start_on_signature ? "from signature" : r.start_date} → ${r.end_date}`} />
         <Item label="Project" value={[r.donor_code, r.project_title].filter(Boolean).join(" - ")} />
         <Item label="Internal code / budget line" value={[r.internal_code, r.budget_line].filter(Boolean).join(" / ")} />
+        <Item label="Other projects charged" value={x.other_projects} />
         <Item label="Role" value={r.role_title} />
         <Item label="Similar to STAFF" value={r.staff_like ? "Yes (to be entered in Geco)" : ""} />
         <Item label="Activities" value={r.activities} />

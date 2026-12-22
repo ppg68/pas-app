@@ -72,6 +72,7 @@ function parseScheda(f: FormData, kind: RequestKind) {
     public_employee: str(f, "public_employee") as SchedaData["public_employee"],
     tdr: f.get("tdr") === "on",
     signing_date: str(f, "signing_date") || undefined,
+    other_projects: str(f, "other_projects") || undefined,
   };
   // no start date entered = the contract starts at signature
   const startOnSignature = f.get("start_on_signature") === "on" || !str(f, "start_date");

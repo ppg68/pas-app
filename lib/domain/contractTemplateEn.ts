@@ -1,6 +1,6 @@
 // English version of the contract template in contractRequests.ts (same blocks, same keys, same logic).
 // Keep the two files aligned: a change to the Italian wording must be mirrored here.
-import { OIKOS_POLICIES, workPlaceLine, type ContractBlock, type ContractRequestRow } from "@/lib/domain/contractRequests";
+import { internalCodes, OIKOS_POLICIES, workPlaceLine, type ContractBlock, type ContractRequestRow } from "@/lib/domain/contractRequests";
 
 const MONTHS_EN = [
   "January", "February", "March", "April", "May", "June",
@@ -80,7 +80,8 @@ export function buildContractBlocksEn(r: ContractRequestRow): ContractBlock[] {
 
   const project = [r.donor_code, r.project_title].filter(Boolean).join(" - ");
   const projectQuoted = `**${project ? `“${project}”` : "“____________”"}**`;
-  const internal = r.internal_code ? ` (int. code ${r.internal_code})` : "";
+  const codes = internalCodes(r);
+  const internal = codes ? ` (int. code ${codes})` : "";
   const fee = amountInWordsEn(r.amount);
   const amountTxt = moneyEn(r.amount, r.currency);
   const occasional = r.contract_type === "occasional";

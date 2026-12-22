@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import IrImportButton from "@/components/contract-requests/IrImportButton";
 import ProjectInput from "@/components/requests/ProjectInput";
 import MoneyInput from "@/components/MoneyInput";
 import SubmitButton from "@/components/SubmitButton";
@@ -177,6 +178,7 @@ export default function SchedaForm({
           <div className="field" style={col(1, 120)}>
             <label>IR number *</label>
             <input name="ir_code" defaultValue={d.ir_code ?? ""} placeholder="e.g. 531/2025" />
+            <IrImportButton />
             <label className="checkbox-row" style={{ marginTop: 4 }}>
               <input type="checkbox" name="staff_like" defaultChecked={d.staff_like ?? false} /> No IR: consultancy similar to STAFF (to be entered in Geco)
             </label>
@@ -230,6 +232,16 @@ export default function SchedaForm({
             <label>Budget line</label>
             <input name="budget_line" defaultValue={d.budget_line ?? ""} />
           </div>
+        </div>
+        <div className="field">
+          <label>Other projects charged (only if the cost is split)</label>
+          <textarea
+            name="other_projects"
+            rows={2}
+            style={area}
+            defaultValue={x.other_projects ?? ""}
+            placeholder="One per line, e.g. 217E · budget line 03.01 (January-February)"
+          />
         </div>
         <div className="field">
           <label>Role and budget line (e.g. Consulente / Valutazione di progetto)</label>
