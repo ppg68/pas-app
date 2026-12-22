@@ -261,7 +261,11 @@ export default function FilesCard({
           action={advanceToPayment.bind(null, requestId)}
           style={{ borderTop: "0.5px solid #EEF0F3", paddingTop: 10, marginTop: 0, display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 10 }}
         >
-          {!docsOk && <span style={{ fontSize: 12, color: "var(--ink-soft)" }}>Upload the required documents to continue.</span>}
+          {!docsOk && (
+            <span style={{ fontSize: 12, fontWeight: 600, color: "var(--brick)" }}>
+              Missing: {docs.filter((d) => d.kind === "required" && !d.checked).map((d) => d.label).join(", ") || "required documents"}
+            </span>
+          )}
           <button type="submit" disabled={!docsOk} className="primary">
             Go to payment
           </button>
@@ -300,7 +304,13 @@ export default function FilesCard({
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <span style={{ fontWeight: 500 }}>
                 {d.label}{" "}
-                <span style={{ fontWeight: 400, fontSize: 12, color: list.length || d.checked ? "var(--navy)" : "var(--ink-soft)" }}>
+                <span
+                  style={
+                    !list.length && !d.checked && (d.kind === "required" || (d.kind === "closing" && stage === "completed"))
+                      ? { fontWeight: 600, fontSize: 12, color: "var(--brick)" }
+                      : { fontWeight: 400, fontSize: 12, color: list.length || d.checked ? "var(--navy)" : "var(--ink-soft)" }
+                  }
+                >
                   {list.length
                     ? `— ✓ ${list.length} file${list.length > 1 ? "s" : ""}`
                     : d.checked
@@ -499,7 +509,7 @@ export default function FilesCard({
             Closed for archiving: the files will be moved to the server folders shortly.
           </span>
         ) : canArchive && stage === "completed" && missingToClose.length > 0 ? (
-          <span style={{ color: "var(--ink-soft)", fontSize: 12 }}>
+          <span style={{ color: "var(--brick)", fontWeight: 600, fontSize: 12 }}>
             Before closing the procedure, upload: {missingToClose.join(" and ")}.
           </span>
         ) : canArchive && stage === "completed" ? (
