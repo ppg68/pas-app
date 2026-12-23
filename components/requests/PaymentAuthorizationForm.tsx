@@ -221,6 +221,8 @@ export default function PaymentAuthorizationForm({
             name="balance_after"
             value={balance}
             onValueChange={(v) => {
+              // the field also reports on blur: only a real change stops the automatic calculation
+              if (v === balance) return;
               setBalance(v);
               setBalanceTouched(true);
             }}
