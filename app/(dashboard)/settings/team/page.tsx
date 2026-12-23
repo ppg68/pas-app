@@ -4,6 +4,7 @@ import { ROLE_LABEL, ROLES, type Role } from "@/lib/domain/procedures";
 import { addRole, removeRole, cancelPending, updatePersonName, updatePersonAccount, updatePersonFlag } from "./actions";
 import RemovePersonButton from "./RemovePersonButton";
 import ConfirmForm from "@/components/ConfirmForm";
+import CountriesSection from "./CountriesSection";
 
 export default async function TeamSettingsPage({
   searchParams,
@@ -29,6 +30,8 @@ export default async function TeamSettingsPage({
     .select("id, full_name, email, callisto_account, can_file_for_others")
     .order("full_name");
   const { data: allRoles } = await supabase.from("user_roles").select("user_id, role");
+
+  const { data: countryRoles } = await supabase.from("country_roles").select("user_id, country, role");
 
   const { data: pending } = await supabase
     .from("pending_roles")
@@ -105,7 +108,13 @@ export default async function TeamSettingsPage({
                   {p.email} ·{" "}
                   {roles.length > 0
                     ? roles.map((r) => ROLE_LABEL[r]).join(", ")
-                    : "no role assigned — cannot sign anything yet"}
+                    : (countryRoles ?? []).some((c) => c.user_id === p.id)
+                      ? "no headquarters role"
+                      : "no role assigned — cannot sign anything yet"}
+                  {(countryRoles ?? [])
+                    .filter((c) => c.user_id === p.id)
+                    .map((c) => ` · ${c.country}: ${ROLE_LABEL[c.role as Role]}`)
+                    .join("")}
                 </div>
               </div>
               <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end" }}>
@@ -174,6 +183,8 @@ export default async function TeamSettingsPage({
           Assign
         </button>
       </form>
+
+      <CountriesSection people={profiles ?? []} />
     </div>
   );
 }

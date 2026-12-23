@@ -651,6 +651,72 @@ export type Database = {
         }
         Relationships: []
       }
+      countries: {
+        Row: {
+          active: boolean
+          code: string
+          created_at: string
+          currency: string
+          name: string
+        }
+        Insert: {
+          active?: boolean
+          code: string
+          created_at?: string
+          currency: string
+          name: string
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          created_at?: string
+          currency?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      country_roles: {
+        Row: {
+          country: string
+          role: Database["pas"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          country: string
+          role: Database["pas"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          country?: string
+          role?: Database["pas"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      pending_country_roles: {
+        Row: {
+          country: string
+          created_at: string
+          created_by: string | null
+          email: string
+          role: Database["pas"]["Enums"]["app_role"]
+        }
+        Insert: {
+          country: string
+          created_at?: string
+          created_by?: string | null
+          email: string
+          role: Database["pas"]["Enums"]["app_role"]
+        }
+        Update: {
+          country?: string
+          created_at?: string
+          created_by?: string | null
+          email?: string
+          role?: Database["pas"]["Enums"]["app_role"]
+        }
+        Relationships: []
+      }
       pending_roles: {
         Row: {
           created_at: string
@@ -854,6 +920,7 @@ export type Database = {
           increment_reason: string | null
           description: string
           estimated_price: number
+          estimated_price_eur: number | null
           folder_path: string | null
           id: string
           initiated_by: string | null
@@ -899,6 +966,7 @@ export type Database = {
           increment_reason?: string | null
           description: string
           estimated_price: number
+          estimated_price_eur?: number | null
           folder_path?: string | null
           id?: string
           initiated_by?: string | null
@@ -944,6 +1012,7 @@ export type Database = {
           increment_reason?: string | null
           description?: string
           estimated_price?: number
+          estimated_price_eur?: number | null
           folder_path?: string | null
           id?: string
           initiated_by?: string | null
@@ -1105,6 +1174,10 @@ export type Database = {
       is_member: { Args: { uid: string }; Returns: boolean }
       is_rac_or_car: { Args: { uid: string }; Returns: boolean }
       next_hq_number: { Args: never; Returns: number }
+      country_role_holders: {
+        Args: { c: string; r: string }
+        Returns: { email: string; full_name: string; id: string }[]
+      }
       next_ir_number: { Args: { office: string }; Returns: string }
       remove_person: { Args: { target: string }; Returns: undefined }
     }
