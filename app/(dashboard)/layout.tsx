@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Role } from "@/lib/domain/procedures";
 import Sidebar from "@/components/Sidebar";
+import { myCountries } from "@/lib/domain/countryRoles";
+import { ROLE_LABEL } from "@/lib/domain/procedures";
 
 // Every page below shows session-specific data (roles, the user's own requests):
 // without this, Next.js could pre-render "/" as a static page at build time and
@@ -43,6 +45,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   const canCreateRequest = roles.includes("BH");
   const canSeeContracts = roles.includes("CONTRACTS");
   const canSeeTeam = roles.includes("ADMIN");
+  const { countries, own } = await myCountries(supabase, user?.id ?? "", roles);
+  const countryRoleText = own.map((r) => `${r.country}: ${ROLE_LABEL[r.role]}`).join(", ");
 
   return (
     <div className="app">
@@ -53,6 +57,9 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         canSeeContracts={canSeeContracts}
         canSeeTeam={canSeeTeam}
         onSignOut={signOut}
+        countries={countries}
+        countryRoleText={countryRoleText}
+        isHq={roles.length > 0 || countries.length === 0}
       />
       <main>{children}</main>
     </div>

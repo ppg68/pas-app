@@ -22,6 +22,7 @@ export async function GET(req: Request) {
   const { data: requests, error } = await supabase
     .from("requests")
     .select("id, code, description, stage, proc_code, coordination_cost, pm_required, initiated_by, currency, winner_offer_id, increment_amount")
+    .eq("country", "IT") // country offices: reminders not yet available
     .in("stage", ["payment", "completed"])
     .is("archive_requested_at", null)
     .or("is_legacy.is.null,is_legacy.eq.false");

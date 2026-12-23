@@ -48,6 +48,7 @@ export default async function NewInvoicePage({
   const { data: open } = await supabase
     .from("requests")
     .select("id, code, ir_number, country, description, project_code, currency, proc_code, estimated_price, stage, winner_offer_id, direct_supplier")
+    .eq("country", "IT")
     .eq("is_legacy", false)
     .in("stage", ["documents", "payment"])
     .order("created_at", { ascending: false });

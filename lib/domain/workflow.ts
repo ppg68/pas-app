@@ -29,6 +29,8 @@ import {
   type Role,
   type SignSlot,
 } from "@/lib/domain/procedures";
+import { HQ, holdersFor, rolesFor } from "@/lib/domain/countryRoles";
+import { eurValue } from "@/lib/domain/inforeuro";
 
 // redirect() throws internally — used here to bring a readable error message
 // back to the originating page instead of letting the server action blow up
@@ -54,6 +56,9 @@ export async function createRequest(formData: FormData) {
   const institutionalActivity = formData.get("institutional_activity") === "on";
   const occasionalCollaborator = formData.get("occasional_collaborator") === "on";
 
+  // country offices have their own pages, roles and currency
+  const formPath = country && country !== HQ ? `/paesi/${country}/new` : "/requests/new";
+
   if (
     !country ||
     !projectCode ||
@@ -62,57 +67,63 @@ export async function createRequest(formData: FormData) {
     !Number.isFinite(estimatedPrice) ||
     estimatedPrice <= 0
   ) {
-    fail("/requests/new", "Fill in all required fields with a valid amount.");
+    fail(formPath, "Fill in all required fields with a valid amount.");
   }
   if (!PROC_CONFIG.some((c) => c.code === chosenProc)) {
-    fail("/requests/new", "Choose the procedure.");
+    fail(formPath, "Choose the procedure.");
   }
   // split of the IR on more than one project (main project = the fields above)
   const split = parseAllocations(formData, { projectCode, budgetLine });
-  if (split.error) fail("/requests/new", split.error);
+  if (split.error) fail(formPath, split.error);
   // direct purchases have no offers: the supplier is typed here
   const directSupplier = chosenProc === "DIR" ? String(formData.get("direct_supplier") || "").trim() : "";
   if (chosenProc === "DIR" && !directSupplier) {
-    fail("/requests/new", "Enter the supplier of the direct purchase.");
+    fail(formPath, "Enter the supplier of the direct purchase.");
   }
-  if (!derogationFlag && !procedureAllowed(chosenProc, estimatedPrice)) {
+  const supabase = await createClient();
+  if (country !== HQ) {
+    const { data: office } = await supabase.from("countries").select("active").eq("code", country).maybeSingle();
+    if (!office?.active) fail(formPath, "This country is not open for new requests.");
+  }
+  // the thresholds of PR04 are in EUR
+  const priceEur = country === HQ ? estimatedPrice : await eurValue(estimatedPrice, currency.toUpperCase());
+  if (priceEur === null) {
+    fail(formPath, `The exchange rate for ${currency} is not available: check the currency code or try again later.`);
+  }
+  if (!derogationFlag && !procedureAllowed(chosenProc, priceEur)) {
     fail(
-      "/requests/new",
+      formPath,
       "The procedure is lower than the one required by the amount. Only Single Quotation instead of Three Quotations is allowed, as a derogation."
     );
   }
   const procCode = chosenProc;
   // amount in the 3Q range but run as SQ: derogation, with the reason and the RAC authorization
-  const derogation = derogationFlag || isDerogation(procCode, estimatedPrice);
+  const derogation = derogationFlag || isDerogation(procCode, priceEur);
   if (derogation && !derogationReason) {
-    fail("/requests/new", "A derogation requires the reason supporting it.");
+    fail(formPath, "A derogation requires the reason supporting it.");
   }
-  const supabase = await createClient();
   {
     const projectError = coordinationCost
       ? null
       : unknownProjects(await fetchProjectList(supabase), [projectCode, ...split.rows.map((r) => r.project_code)]);
-    if (projectError) fail("/requests/new", projectError);
+    if (projectError) fail(formPath, projectError);
   }
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) fail("/requests/new", "Session expired, please log in again.");
+  if (!user) fail(formPath, "Session expired, please log in again.");
 
-  const { data: myRoles } = await supabase
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", user.id);
-  if (!(myRoles ?? []).some((r) => r.role === "BH")) {
-    fail("/requests/new", "Only someone with the Budget Holder role can create a request.");
+  const myRoles = await rolesFor(supabase, user.id, country);
+  if (!myRoles.has("BH")) {
+    fail(formPath, "Only someone with the Budget Holder role can create a request.");
   }
 
   // Every signature required (PM + administration CAR/RAC, see irSlots) must be designated before the
   // request is created (checked before the IR number is drawn, so a refused request does not burn a number).
   // whoever holds the PM role declares in the form whether they compile as PM (only CAR/RAC sign) or as Budget Holder
   // (the PM signs too). The PM of a project can change or delegate, so nothing is decided from the project.
-  const creatorIsPm = (myRoles ?? []).some((r) => r.role === "PM") && formData.get("compile_as") === "pm";
+  const creatorIsPm = myRoles.has("PM") && formData.get("compile_as") === "pm";
   const pmRequired = pmSigns(procCode, coordinationCost, creatorIsPm);
   const required = irSlots({ procCode, coordinationCost, derogation, pmRequired });
   const pickedIds = required.map((slot) => ({
@@ -121,60 +132,37 @@ export async function createRequest(formData: FormData) {
   }));
   const missing = pickedIds.filter((p) => !p.userId).map((p) => slotLabel(p.slot));
   if (missing.length > 0) {
-    fail("/requests/new", `Choose the approver for: ${missing.join(", ")}. The request cannot be created without them.`);
+    fail(formPath, `Choose the approver for: ${missing.join(", ")}. The request cannot be created without them.`);
   }
   const selfPicked = pickedIds.filter((p) => p.userId === user.id).map((p) => slotLabel(p.slot));
   if (selfPicked.length > 0) {
-    fail("/requests/new", `You cannot be your own approver (${selfPicked.join(", ")}): pick another person.`);
+    fail(formPath, `You cannot be your own approver (${selfPicked.join(", ")}): pick another person.`);
   }
-  const { data: holders } = await supabase
-    .from("user_roles")
-    .select("user_id, role")
-    .in("user_id", pickedIds.map((p) => p.userId));
+  const holders = await holdersFor(supabase, country, required.flatMap((sl) => sl.roles));
   // the role under which each person is designated: the first role of the slot they really hold
   const picked = pickedIds.map((p) => ({
     ...p,
-    role: p.slot.roles.find((r) => (holders ?? []).some((h) => h.user_id === p.userId && h.role === r)),
+    role: p.slot.roles.find((r) => holders.some((h) => h.user_id === p.userId && h.role === r)),
   }));
   const notHolding = picked.filter((p) => !p.role).map((p) => slotLabel(p.slot));
   if (notHolding.length > 0) {
-    fail("/requests/new", `The person chosen does not hold the required role: ${notHolding.join(", ")}.`);
+    fail(formPath, `The person chosen does not hold the required role: ${notHolding.join(", ")}.`);
   }
   const designated = picked.map((p) => ({ role: p.role as Role, userId: p.userId }));
   // dual authorization: the same person cannot fill two slots
   if (new Set(designated.map((d) => d.userId)).size !== designated.length) {
-    fail("/requests/new", "Each signature must be given by a different person: pick different approvers.");
+    fail(formPath, "Each signature must be given by a different person: pick different approvers.");
   }
 
   // IR number of the office ("12/IT"): continuous per office, never collides with the historic
   // register numbers. Drawn here and consumed right after, in the same server action.
   const { data: irNumber, error: irError } = await supabase.rpc("next_ir_number", { office: country });
   if (irError || !irNumber) {
-    fail("/requests/new", irError?.message ?? "Unable to generate the IR number.");
+    fail(formPath, irError?.message ?? "Unable to generate the IR number.");
   }
   const irToken = irNumber.replace("/", "-");
 
-  let fieldProgressive = 0;
-
-  if (country !== "IT") {
-    const { count, error } = await supabase
-      .from("requests")
-      .select("id", { count: "exact", head: true })
-      .eq("country", country)
-      .eq("project_code", projectCode)
-      .eq("proc_code", procCode);
-    if (error) fail("/requests/new", error.message);
-    fieldProgressive = (count ?? 0) + 1;
-  }
-
-  const code = buildRequestCode({
-    country,
-    procCode,
-    description,
-    projectCode,
-    irToken,
-    fieldProgressive,
-  });
+  const code = buildRequestCode({ procCode, description, projectCode, irToken });
 
   const { data: inserted, error: insertError } = await supabase
     .from("requests")
@@ -187,7 +175,8 @@ export async function createRequest(formData: FormData) {
       allocations: split.rows,
       description,
       estimated_price: estimatedPrice,
-      currency,
+      estimated_price_eur: country === HQ ? null : priceEur,
+      currency: currency.toUpperCase(),
       proc_code: procCode,
       derogation,
       derogation_reason: derogation ? derogationReason : null,
@@ -207,7 +196,7 @@ export async function createRequest(formData: FormData) {
     .single();
 
   if (insertError || !inserted) {
-    fail("/requests/new", insertError?.message ?? "Unable to create the request.");
+    fail(formPath, insertError?.message ?? "Unable to create the request.");
   }
 
   await supabase.from("audit_log").insert({
@@ -260,6 +249,7 @@ export async function createPaymentRequest(formData: FormData) {
   const split = parseAllocations(formData, { projectCode, budgetLine });
   if (split.error) fail(path, split.error);
 
+  if (country !== HQ) fail(path, "Payment-only requests are for the headquarters only.");
   const supabase = await createClient();
   {
     const projectError = coordinationCost
@@ -409,15 +399,16 @@ async function slotApprovers(
 ): Promise<{ userId: string; slot: SignSlot }[]> {
   const roles = slots.flatMap((sl) => sl.roles);
   if (roles.length === 0) return [];
-  const [{ data: designated }, { data: holders }] = await Promise.all([
+  const [{ data: designated }, { data: request }] = await Promise.all([
     supabase.from("request_approvers").select("user_id, signer_role").eq("request_id", requestId).in("signer_role", roles),
-    supabase.from("user_roles").select("user_id, role").in("role", roles),
+    supabase.from("requests").select("country").eq("id", requestId).single(),
   ]);
+  const holders = await holdersFor(supabase, request?.country ?? HQ, roles);
   return slots.flatMap((slot) => {
     const picked = (designated ?? []).filter((d) => slot.roles.includes(d.signer_role as Role)).map((d) => d.user_id);
     const ids = picked.length
       ? picked
-      : (holders ?? []).filter((h) => slot.roles.includes(h.role as Role)).map((h) => h.user_id);
+      : holders.filter((h) => slot.roles.includes(h.role)).map((h) => h.user_id);
     return ids.map((userId) => ({ userId: userId as string, slot }));
   });
 }
@@ -513,8 +504,10 @@ async function notifyContractsOfPayment(params: {
 }) {
   const { supabase, requestId, excludeUserId, directPurchase, req } = params;
   try {
-    const { data: holders } = await supabase.from("user_roles").select("user_id").eq("role", "CONTRACTS");
-    const ids = Array.from(new Set((holders ?? []).map((h) => h.user_id))).filter((id) => id !== excludeUserId);
+    const { data: request } = await supabase.from("requests").select("country").eq("id", requestId).single();
+    const country = request?.country ?? HQ;
+    const holders = await holdersFor(supabase, country, [country === HQ ? "CONTRACTS" : "CAR"]);
+    const ids = Array.from(new Set(holders.map((h) => h.user_id))).filter((id) => id !== excludeUserId);
     if (ids.length === 0) return;
     const { data: profiles } = await supabase.from("profiles").select("full_name, email").in("id", ids);
 
@@ -1059,14 +1052,15 @@ async function notifyPaymentAuthorizers(params: {
     // one designated person per slot; a slot nobody was designated for falls back to every holder of its roles
     const designatedRows = designated ?? [];
     const ids = designatedRows.map((d) => d.user_id);
-    const { data: holders } = await supabase.from("user_roles").select("user_id, role").in("role", roles);
+    const { data: request } = await supabase.from("requests").select("country").eq("id", requestId).single();
+    const holders = await holdersFor(supabase, request?.country ?? HQ, roles);
     for (const sl of paymentSlots({
       procCode: req.proc_code,
       coordinationCost: req.coordination_cost,
       pmRequired: req.pm_required,
     })) {
       if (!designatedRows.some((d) => sl.roles.includes(d.signer_role as Role))) {
-        ids.push(...(holders ?? []).filter((h) => sl.roles.includes(h.role as Role)).map((h) => h.user_id));
+        ids.push(...holders.filter((h) => sl.roles.includes(h.role)).map((h) => h.user_id));
       }
     }
     const targets = Array.from(new Set(ids)).filter((id) => id !== preparerId && id !== req.initiated_by);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ProjectInput from "@/components/requests/ProjectInput";
 import MoneyInput from "@/components/MoneyInput";
 import SubmitButton from "@/components/SubmitButton";
@@ -33,12 +33,15 @@ export default function NewRequestForm({
   assignments,
   projectCups,
   creatorHasPmRole,
+  office,
 }: {
   candidates: Partial<Record<Role, Candidate[]>>;
   assignments: Record<string, Partial<Record<"PM" | "CAR", string>>>;
   projectCups: Record<string, string>;
   /** has the PM role: only then can the person choose to compile as PM */
   creatorHasPmRole: boolean;
+  /** country office; not given at the headquarters */
+  office?: { code: string; currency: string };
 }) {
   const [project, setProject] = useState("");
   const [amount, setAmount] = useState("");
@@ -48,18 +51,31 @@ export default function NewRequestForm({
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [compileAsPm, setCompileAsPm] = useState(false);
 
+  const [currency, setCurrency] = useState(office?.currency ?? "EUR");
+  // foreign units per 1 EUR: the thresholds are in EUR (the server computes the same when saving)
+  const [rates, setRates] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (!office || currency === "EUR" || rates[currency]) return;
+    const today = new Date().toISOString().slice(0, 10);
+    fetch(`/api/inforeuro?currency=${currency}&date=${today}`)
+      .then((r) => r.json())
+      .then((d) => d.rate && setRates((x) => ({ ...x, [currency]: d.rate })))
+      .catch(() => {});
+  }, [office, currency, rates]);
   const projectCup = cupForProject(projectCups, project);
   // whoever holds the PM role says in which capacity they compile: as PM only the administration signs,
   // as Budget Holder the PM signs as well (the PM of a project can change or delegate: nothing is decided automatically)
   const creatorIsPm = creatorHasPmRole && compileAsPm;
   const askCapacity = creatorHasPmRole;
   const price = parseFloat(amount);
-  const validPrice = Number.isFinite(price) && price > 0;
+  const rate = !office || currency === "EUR" ? 1 : rates[currency];
+  const priceEur = rate ? price / rate : NaN;
+  const validPrice = Number.isFinite(priceEur) && priceEur > 0;
   // the amount only suggests the procedure; whoever compiles the request decides (budget line of the project)
-  const indicated = validPrice ? computeProcedure(price) : null;
+  const indicated = validPrice ? computeProcedure(priceEur) : null;
   const proc: ProcCode | null = procChoice || null;
   // automatic when the amount is in the 3Q range but SQ is chosen; otherwise ticked by hand
-  const autoDerogation = !!proc && validPrice && isDerogation(proc, price);
+  const autoDerogation = !!proc && validPrice && isDerogation(proc, priceEur);
   const derogation = autoDerogation || derogationFlag;
   const slots = proc
     ? irSlots({
@@ -74,7 +90,9 @@ export default function NewRequestForm({
   function slotCandidates(roles: Role[]): Candidate[] {
     const seen = new Set<string>();
     const out: Candidate[] = [];
-    for (const r of roles) {
+    // country office: CAR or RAC means the CAR of the country, the RAC only if there is no CAR
+    const wanted = office && roles.includes("CAR") && candidates.CAR?.length ? roles.filter((r) => r !== "RAC") : roles;
+    for (const r of wanted) {
       for (const c of candidates[r] ?? []) {
         if (!seen.has(c.id)) {
           seen.add(c.id);
@@ -98,8 +116,7 @@ export default function NewRequestForm({
     <>
     <ApprovalLevelsTable current={proc} />
     <form action={createRequest} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-      {/* country hidden for now: always IT (HQ numbering) */}
-      <input type="hidden" name="country" value="IT" />
+      <input type="hidden" name="country" value={office?.code ?? "IT"} />
       {askCapacity && (
         <div className="field" style={{ gap: 4 }}>
           <label>I am compiling this request as<span style={{ color: "var(--brick)" }} title="Required"> *</span></label>
@@ -157,9 +174,24 @@ export default function NewRequestForm({
         </div>
         <div className="field" style={{ width: 90 }}>
           <label>Currency</label>
-          <input name="currency" defaultValue="EUR" />
+          {office ? (
+            <select name="currency" value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              {Array.from(new Set([office.currency, "USD", "EUR"])).map((x) => (
+                <option key={x} value={x}>{x}</option>
+              ))}
+            </select>
+          ) : (
+            <input name="currency" defaultValue="EUR" />
+          )}
         </div>
       </div>
+      {office && currency !== "EUR" && Number.isFinite(price) && price > 0 && (
+        <div className="hint" style={{ marginTop: -6 }}>
+          {validPrice
+            ? `About ${priceEur.toFixed(2)} EUR (InforEuro rate ${rate}): the thresholds apply to this value.`
+            : "Looking up the exchange rate…"}
+        </div>
+      )}
       <div className="field">
         <label>CUP\AID{projectCup ? " (from Approved projects)" : ""}</label>
         {projectCup ? (

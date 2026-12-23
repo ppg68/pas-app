@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { sendEmail, escapeHtml } from "@/lib/notify";
 import { closersFor } from "@/lib/domain/closers";
+import { HQ, holdersFor, rolesFor } from "@/lib/domain/countryRoles";
 
 const BUCKET = "pas-request-files";
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
@@ -153,15 +154,15 @@ async function notifyProcedureToClose(
     if ((count ?? 0) !== 1) return;
     const { data: req } = await supabase
       .from("requests")
-      .select("code, description, stage, archive_requested_at")
+      .select("code, description, stage, archive_requested_at, country")
       .eq("id", requestId)
       .maybeSingle();
     if (!req || req.archive_requested_at) return;
-    const [{ data: designated }, { data: roles }] = await Promise.all([
+    const [{ data: designated }, roles] = await Promise.all([
       supabase.from("request_approvers").select("user_id, signer_role").eq("request_id", requestId),
-      supabase.from("user_roles").select("user_id, role").in("role", ["CAR", "RAC"]),
+      holdersFor(supabase, req.country ?? HQ, ["CAR", "RAC"]),
     ]);
-    const targets = closersFor(designated ?? [], roles ?? [], uploaderId);
+    const targets = closersFor(designated ?? [], roles, uploaderId);
     if (targets.length === 0) return;
     const { data: people } = await supabase.from("profiles").select("full_name, email").in("id", targets);
     const h = await headers();
@@ -257,8 +258,9 @@ export async function requestArchive(requestId: string): Promise<Result> {
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Not signed in." };
 
-  const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", user.id);
-  const allowed = (roles ?? []).some((r) => r.role === "CAR" || r.role === "RAC" || r.role === "CONTRACTS");
+  const { data: office } = await supabase.from("requests").select("country").eq("id", requestId).maybeSingle();
+  const roles = await rolesFor(supabase, user.id, office?.country ?? HQ);
+  const allowed = roles.has("CAR") || roles.has("RAC") || roles.has("CONTRACTS");
   if (!allowed) return { ok: false, error: "Only CAR, RAC or Contracts access can close a procedure for archiving." };
 
   const { data: req } = await supabase

@@ -34,6 +34,7 @@ import {
   addPaInvoice,
 } from "@/lib/domain/workflow";
 import SubmitButton from "@/components/SubmitButton";
+import { rolesFor } from "@/lib/domain/countryRoles";
 import PaymentAuthorizationForm from "@/components/requests/PaymentAuthorizationForm";
 import { ADVANCE_REASONS, ADVANCE_INVOICE_DAYS, advanceDueDate, isAdvanceOverdue } from "@/lib/domain/advances";
 import IncrementForm from "@/components/requests/IncrementForm";
@@ -81,9 +82,9 @@ export default async function RequestDetailPage({
 
   const userId = userData.user?.id ?? "";
 
-  const [{ data: myRoles }, { data: signatures }, { data: offers }, { data: docs }] =
+  const [myRoles, { data: signatures }, { data: offers }, { data: docs }] =
     await Promise.all([
-      supabase.from("user_roles").select("role").eq("user_id", userId),
+      rolesFor(supabase, userId, request.country),
       supabase.from("signatures").select("phase, signer_role, signed_by, signed_at").eq("request_id", id),
       supabase.from("offers").select("id, supplier, price, created_at").eq("request_id", id),
       supabase.from("request_documents").select("doc_key, checked").eq("request_id", id),
@@ -185,7 +186,7 @@ export default async function RequestDetailPage({
   const money = (n: number) =>
     n.toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-  const roles = new Set((myRoles ?? []).map((r) => r.role as Role));
+  const roles = myRoles;
   const config = procConfigFor(request.proc_code);
   const stageIndex = STAGE_ORDER.indexOf(request.stage as (typeof STAGE_ORDER)[number]);
   const iCanAct = !request.initiated_by || canSign(userId, request.initiated_by);
@@ -549,7 +550,7 @@ export default async function RequestDetailPage({
             {request.initiated_by === userId && (
               <>
                 {" "}
-                <a href="/requests/new">Open a new request with the corrections</a>.
+                <a href={request.country === "IT" ? "/requests/new" : `/paesi/${request.country}/new`}>Open a new request with the corrections</a>.
               </>
             )}
           </p>

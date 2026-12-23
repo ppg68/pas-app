@@ -266,20 +266,14 @@ export function canSign(userId: string, initiatedBy: string): boolean {
 }
 
 export function buildRequestCode(params: {
-  country: string; // "IT" = HQ numbering, anything else = field-office numbering
   procCode: ProcCode;
   description: string;
   projectCode: string;
-  irToken: string; // IR number of the office with "/" replaced by "-" (e.g. "12-IT"), used when country === "IT"
-  fieldProgressive: number; // used when country !== "IT" (count of same country+project+proc so far, +1)
+  irToken: string; // IR number of the office with "/" replaced by "-" (e.g. "12-IT", "1-LB")
 }): string {
-  const { country, procCode, description, projectCode, irToken, fieldProgressive } = params;
-  if (country === "IT") {
-    const letter = PROC_LETTER[procCode];
-    const shortDesc = (description || "").trim().replace(/\s+/g, " ");
-    return `${irToken}_${letter}_${procCode}${shortDesc ? "_" + shortDesc : ""}${projectCode ? "_" + projectCode : ""}`;
-  }
-  return `${country}/${projectCode}/${procCode}/${String(fieldProgressive).padStart(2, "0")}`;
+  const { procCode, description, projectCode, irToken } = params;
+  const shortDesc = (description || "").trim().replace(/\s+/g, " ");
+  return `${irToken}_${PROC_LETTER[procCode]}_${procCode}${shortDesc ? "_" + shortDesc : ""}${projectCode ? "_" + projectCode : ""}`;
 }
 
 /** Documents gate: all required (non-optional) docs checked -> ready for payment. The folder path is optional. */
