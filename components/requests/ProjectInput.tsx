@@ -1,20 +1,28 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type InputHTMLAttributes } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type InputHTMLAttributes } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type Option = { code: string; title: string | null };
 
-// one request per page load, shared by every ProjectInput
-let cache: Promise<Option[]> | null = null;
-function loadProjects(): Promise<Option[]> {
-  cache ??= (async () => {
-    // function added by pas_0071, not in the generated types
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data } = await (createClient() as any).rpc("project_list");
-    return ((data ?? []) as { codice: string; titolo: string | null }[]).map((r) => ({ code: r.codice, title: r.titolo }));
-  })().catch(() => []);
-  return cache;
+/** Country office whose projects are listed; empty = headquarters (every project). */
+export const ProjectCountry = createContext("");
+
+// one request per page load and country, shared by every ProjectInput
+const cache = new Map<string, Promise<Option[]>>();
+function loadProjects(country: string): Promise<Option[]> {
+  let list = cache.get(country);
+  if (!list) {
+    list = (async () => {
+      // functions added by pas_0071 / pas_0074, not in the generated types
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const db = createClient() as any;
+      const { data } = country ? await db.rpc("country_project_list", { c: country }) : await db.rpc("project_list");
+      return ((data ?? []) as { codice: string; titolo: string | null }[]).map((r) => ({ code: r.codice, title: r.titolo }));
+    })().catch(() => []);
+    cache.set(country, list);
+  }
+  return list;
 }
 
 const MAX_SHOWN = 60;
@@ -43,6 +51,7 @@ function search(options: Option[], query: string): Option[] {
 export default function ProjectInput(props: InputHTMLAttributes<HTMLInputElement>) {
   const { onChange, onFocus, onKeyDown, onBlur, ...rest } = props;
   const ref = useRef<HTMLInputElement>(null);
+  const country = useContext(ProjectCountry);
   const [options, setOptions] = useState<Option[]>([]);
   const [query, setQuery] = useState(String(props.value ?? props.defaultValue ?? ""));
   const [open, setOpen] = useState(false);
@@ -50,11 +59,11 @@ export default function ProjectInput(props: InputHTMLAttributes<HTMLInputElement
 
   useEffect(() => {
     let alive = true;
-    loadProjects().then((o) => alive && setOptions(o));
+    loadProjects(country).then((o) => alive && setOptions(o));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [country]);
 
   const shown = useMemo(() => search(options, query), [options, query]);
 

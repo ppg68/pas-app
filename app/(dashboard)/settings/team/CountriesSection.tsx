@@ -121,6 +121,10 @@ export default async function CountriesSection({ people }: { people: { id: strin
           <label>New country</label>
           <input name="name" required placeholder="Tanzania" />
         </div>
+        <div className="field" style={{ minWidth: 180 }}>
+          <label>Country in Approved projects</label>
+          <input name="ap_name" required placeholder="Tanzania" />
+        </div>
         <div className="field" style={{ width: 110 }}>
           <label>Currency</label>
           <input name="currency" required maxLength={3} placeholder="TZS" />

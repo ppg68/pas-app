@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import ProjectInput from "@/components/requests/ProjectInput";
+import ProjectInput, { ProjectCountry } from "@/components/requests/ProjectInput";
 import MoneyInput from "@/components/MoneyInput";
 import SubmitButton from "@/components/SubmitButton";
 import { createRequest } from "@/lib/domain/workflow";
@@ -113,7 +113,7 @@ export default function NewRequestForm({
   }
 
   return (
-    <>
+    <ProjectCountry.Provider value={office?.code ?? ""}>
     <ApprovalLevelsTable current={proc} />
     <form action={createRequest} className="card" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <input type="hidden" name="country" value={office?.code ?? "IT"} />
@@ -245,12 +245,17 @@ export default function NewRequestForm({
         </div>
       )}
 
-      <label className="checkbox-row">
-        <input type="checkbox" name="institutional_activity" /> Institutional activity
-      </label>
-      <label className="checkbox-row">
-        <input type="checkbox" name="occasional_collaborator" /> Occasional collaborator
-      </label>
+      {/* headquarters only: not applicable in the country offices */}
+      {!office && (
+        <>
+          <label className="checkbox-row">
+            <input type="checkbox" name="institutional_activity" /> Institutional activity
+          </label>
+          <label className="checkbox-row">
+            <input type="checkbox" name="occasional_collaborator" /> Occasional collaborator
+          </label>
+        </>
+      )}
 
       {slots.length > 0 && (
         <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12, display: "flex", flexDirection: "column", gap: 12 }}>
@@ -293,6 +298,6 @@ export default function NewRequestForm({
 
       <SubmitButton style={{ marginTop: 6, width: "fit-content" }}>Create request</SubmitButton>
     </form>
-    </>
+    </ProjectCountry.Provider>
   );
 }

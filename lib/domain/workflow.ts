@@ -105,7 +105,7 @@ export async function createRequest(formData: FormData) {
   {
     const projectError = coordinationCost
       ? null
-      : unknownProjects(await fetchProjectList(supabase), [projectCode, ...split.rows.map((r) => r.project_code)]);
+      : unknownProjects(await fetchProjectList(supabase, country === HQ ? undefined : country), [projectCode, ...split.rows.map((r) => r.project_code)]);
     if (projectError) fail(formPath, projectError);
   }
 

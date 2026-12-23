@@ -654,6 +654,7 @@ export type Database = {
       countries: {
         Row: {
           active: boolean
+          ap_name: string | null
           code: string
           created_at: string
           currency: string
@@ -661,6 +662,7 @@ export type Database = {
         }
         Insert: {
           active?: boolean
+          ap_name?: string | null
           code: string
           created_at?: string
           currency: string
@@ -668,6 +670,7 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          ap_name?: string | null
           code?: string
           created_at?: string
           currency?: string
@@ -1174,6 +1177,10 @@ export type Database = {
       is_member: { Args: { uid: string }; Returns: boolean }
       is_rac_or_car: { Args: { uid: string }; Returns: boolean }
       next_hq_number: { Args: never; Returns: number }
+      country_project_list: {
+        Args: { c: string }
+        Returns: { codice: string; titolo: string }[]
+      }
       country_role_holders: {
         Args: { c: string; r: string }
         Returns: { email: string; full_name: string; id: string }[]

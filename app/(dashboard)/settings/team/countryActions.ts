@@ -17,9 +17,11 @@ export async function addCountry(formData: FormData) {
   const currency = String(formData.get("currency") || "").trim().toUpperCase();
   if (!/^[A-Z]{2}$/.test(code) || code === "IT") fail("The country code is two letters (IT is the headquarters).");
   if (!name || !/^[A-Z]{3}$/.test(currency)) fail("Enter the country name and the three-letter currency code.");
+  const apName = String(formData.get("ap_name") || "").trim();
+  if (!apName) fail("Enter the country as written in Approved projects (used to list its projects).");
 
   const supabase = await createClient();
-  const { error } = await supabase.from("countries").insert({ code, name, currency });
+  const { error } = await supabase.from("countries").insert({ code, name, currency, ap_name: apName });
   if (error) fail(error.code === "23505" ? `The country ${code} already exists.` : error.message);
   revalidatePath("/settings/team");
 }
