@@ -28,6 +28,7 @@ export default function PaymentAuthorizationForm({
   currency,
   defaultBankDescription,
   invoiceUploaded = false,
+  valueLabel = "Winning offer",
 }: {
   requestId: string;
   fixed: { ir: string; project: string; budgetLine: string; procedure: string; projectName?: string };
@@ -39,6 +40,8 @@ export default function PaymentAuthorizationForm({
   defaultBankDescription: string;
   /** country office: the invoice file is in folder 07 (there is no invoice record) */
   invoiceUploaded?: boolean;
+  /** what offerValue is, when there are no offers */
+  valueLabel?: string;
 }) {
   // a single invoice on the request is the obvious one: preselected
   const only = invoices.length === 1 ? invoices[0] : null;
@@ -92,7 +95,7 @@ export default function PaymentAuthorizationForm({
         <br />
         {offerValue != null && (
           <>
-            Winning offer <b>{fmt(offerValue)} {currency}</b> · already authorized{" "}
+            {valueLabel} <b>{fmt(offerValue)} {currency}</b> · already authorized{" "}
             <b>{fmt(authorizedTotal)} {currency}</b> · remaining{" "}
             <b>{fmt(offerValue - authorizedTotal)} {currency}</b>
           </>

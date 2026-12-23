@@ -282,7 +282,15 @@ export default async function RequestDetailPage({
           currency: i.currency,
         }))}
         winnerSupplier={winnerOffer?.supplier ?? null}
-        offerValue={winnerOffer ? winnerOffer.price + incrementAmount : null}
+        // country office without offers (direct purchase): the balance is worked out on the amount of the request
+        offerValue={
+          winnerOffer
+            ? winnerOffer.price + incrementAmount
+            : request.country !== "IT" && request.estimated_price != null
+              ? Number(request.estimated_price) + incrementAmount
+              : null
+        }
+        valueLabel={winnerOffer ? "Winning offer" : "Request amount"}
         authorizedTotal={authorizedTotal}
         currency={request.currency}
         defaultBankDescription={effectiveCup ?? request.project_code}
