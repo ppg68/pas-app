@@ -616,6 +616,7 @@ export default async function RequestDetailPage({
           invoiceIdByProtocol={Object.fromEntries(
             (requestInvoices ?? []).filter((i) => i.protocol).map((i) => [i.protocol as string, i.id])
           )}
+          uploadInvoiceHere={request.country !== "IT"}
           afterDocKey="03"
           afterDoc={offersInFiles ? (<>{offersBlock}{showWinnerBlock && <div style={{ borderTop: "0.5px solid #EEF0F3", marginTop: 10, paddingTop: 10 }}>{winnerBlock}</div>}</>) : undefined}
         />

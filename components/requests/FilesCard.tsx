@@ -58,6 +58,7 @@ export default function FilesCard({
   advanceOk,
   folderPath,
   invoiceIdByProtocol,
+  uploadInvoiceHere = false,
   afterDocKey,
   afterDoc,
 }: {
@@ -76,6 +77,8 @@ export default function FilesCard({
   folderPath: string | null;
   /** invoice record (Invoices area) of each accounting protocol of this IR, to link the 07 files to it */
   invoiceIdByProtocol?: Record<string, string>;
+  /** country office: there is no Invoices area, the invoice is uploaded here in 07 */
+  uploadInvoiceHere?: boolean;
   /** content shown right after the folder with this key (e.g. the offers, after 03 Quotations received) */
   afterDocKey?: string;
   afterDoc?: ReactNode;
@@ -296,7 +299,7 @@ export default function FilesCard({
         const list = files.filter((f) => f.doc_key === d.key);
         const needsProtocol = PROTOCOL_DOCS.includes(d.key);
         // 07 Invoice: loaded by Administration in Invoices (with IR number and protocol); here it is only shown
-        const viewOnly = d.key === "07";
+        const viewOnly = d.key === "07" && !uploadInvoiceHere;
         return (
           <Fragment key={d.key}>
           {d.key === "10" && goToPayment}
@@ -405,7 +408,7 @@ export default function FilesCard({
                 )}
                 {d.key === "07" && (list.length === 0 || addingInvoice) && (
                   <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 12 }}>
-                    <b>1. Protocol (required):</b>
+                    <b>1. {uploadInvoiceHere ? "Invoice number or reference (required):" : "Protocol (required):"}</b>
                     <input
                       ref={(el) => {
                         protocolRefs.current[d.key] = el;
