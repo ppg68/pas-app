@@ -83,16 +83,6 @@ export default function Sidebar({
             </Link>
           </>
         )}
-        {countries.length > 0 && (
-          <>
-            <div style={{ marginTop: 12, fontSize: 11, letterSpacing: 1, opacity: 0.6, padding: "0 12px" }}>PAS PAESI</div>
-            {countries.map((c) => (
-              <Link key={c.code} href={`/paesi/${c.code}`} className={isActive(`/paesi/${c.code}`) ? "active" : ""}>
-                {c.name}
-              </Link>
-            ))}
-          </>
-        )}
         {canSeeContracts && (
           <Link href="/contracts" className={isActive("/contracts") ? "active" : ""}>
             Contracts
@@ -116,6 +106,16 @@ export default function Sidebar({
         <a href="https://oikos-project-admin.vercel.app" target="_blank" rel="noopener noreferrer">
           Approved projects (AP) ↗
         </a>
+        {countries.length > 0 && (
+          <>
+            <div style={{ marginTop: 12, fontSize: 11, letterSpacing: 1, opacity: 0.6, padding: "0 12px" }}>PAS PAESI</div>
+            {countries.map((c) => (
+              <Link key={c.code} href={`/paesi/${c.code}`} className={isActive(`/paesi/${c.code}`) ? "active" : ""}>
+                {c.name}
+              </Link>
+            ))}
+          </>
+        )}
       </nav>
 
       <form action={onSignOut}>

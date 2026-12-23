@@ -18,6 +18,12 @@ export default async function CountryPage({ params }: { params: Promise<{ code: 
 
   return (
     <>
+      {country.active && !roles.has("BH") && (
+        <p className="hint" style={{ marginBottom: 12 }}>
+          To open a request here you need the Budget Holder role in {country.name} (Team → PAS Paesi). Your headquarters
+          roles do not count in a country.
+        </p>
+      )}
       {roles.has("BH") && country.active && (
         <p style={{ marginBottom: 12 }}>
           <Link href={`/paesi/${code}/new`} className="primary">
