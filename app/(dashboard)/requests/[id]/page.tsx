@@ -286,6 +286,7 @@ export default async function RequestDetailPage({
         authorizedTotal={authorizedTotal}
         currency={request.currency}
         defaultBankDescription={effectiveCup ?? request.project_code}
+        invoiceUploaded={request.country !== "IT" && !!docsMap["07"]}
       />
   );
 

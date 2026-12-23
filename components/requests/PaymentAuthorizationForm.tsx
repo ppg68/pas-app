@@ -27,6 +27,7 @@ export default function PaymentAuthorizationForm({
   authorizedTotal,
   currency,
   defaultBankDescription,
+  invoiceUploaded = false,
 }: {
   requestId: string;
   fixed: { ir: string; project: string; budgetLine: string; procedure: string; projectName?: string };
@@ -36,6 +37,8 @@ export default function PaymentAuthorizationForm({
   authorizedTotal: number;
   currency: string;
   defaultBankDescription: string;
+  /** country office: the invoice file is in folder 07 (there is no invoice record) */
+  invoiceUploaded?: boolean;
 }) {
   // a single invoice on the request is the obvious one: preselected
   const only = invoices.length === 1 ? invoices[0] : null;
@@ -96,7 +99,7 @@ export default function PaymentAuthorizationForm({
         )}
       </div>
 
-      {invoices.length === 0 && !isAdvance && (
+      {invoices.length === 0 && !invoiceUploaded && !isAdvance && (
         <div style={{ background: "#FDECEA", border: "0.5px solid #E5A8A0", borderRadius: 8, padding: 10, fontSize: 12, lineHeight: 1.5 }}>
           <b>No invoice registered for this request yet.</b> If the invoice is still to be received, tick{" "}
           <b>Advance payment</b> below, otherwise the authorization will be refused.
